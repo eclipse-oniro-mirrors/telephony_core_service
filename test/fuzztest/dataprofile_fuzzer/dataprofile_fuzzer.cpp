@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <thread>
 
-#define private public
 #include "addcoreservicetoken_fuzzer.h"
 #include "core_service.h"
 #include "napi_util.h"
@@ -56,13 +55,8 @@ static int32_t GetInt(const uint8_t *data, size_t size, int index = 0)
     return *reinterpret_cast<const int32_t*>(base + index * typeSize);
 }
 
-void DataProfileFunc(const uint8_t *data, size_t size)
+static DataProfile CreateDataProfile(const uint8_t *data, size_t size)
 {
-    int index = 0;
-    auto telRilManager = std::make_shared<TelRilManager>();
-    int32_t slotId = static_cast<int32_t>(*data % SLOT_NUM);
-    
-    // Create data profile with fuzzer data
     DataProfile dataProfile;
     dataProfile.profileId = static_cast<uint32_t>(*data % MAX_PROFILE_ID);
     size_t apnLen = size > MAX_APN_LEN ? MAX_APN_LEN : size;
@@ -70,7 +64,6 @@ void DataProfileFunc(const uint8_t *data, size_t size)
     size_t userNameLen = size > MAX_USERNAME_LEN ? MAX_USERNAME_LEN : size;
     size_t passwordLen = size > MAX_PASSWORD_LEN ? MAX_PASSWORD_LEN : size;
     size_t snssaiLen = size > MAX_SNSSAI_LEN ? MAX_SNSSAI_LEN : size;
-    
     dataProfile.apn = std::string(reinterpret_cast<const char *>(data), apnLen);
     dataProfile.protocol = std::string(reinterpret_cast<const char *>(data), protocolLen);
     dataProfile.roamingProtocol = std::string(reinterpret_cast<const char *>(data), protocolLen);
@@ -80,27 +73,29 @@ void DataProfileFunc(const uint8_t *data, size_t size)
     dataProfile.supportedApnTypesBitmap = static_cast<uint64_t>(*data % MAX_APN_TYPE_BITMAP);
     dataProfile.snssai = std::string(reinterpret_cast<const char *>(data), snssaiLen);
     dataProfile.sscMode = static_cast<uint32_t>(*data % MAX_SSC_MODE);
+    return dataProfile;
+}
 
-    // Test TelRilData transformations
+void DataProfileFunc(const uint8_t *data, size_t size)
+{
+    int index = 0;
+    auto telRilManager = std::make_shared<TelRilManager>();
+    int32_t slotId = static_cast<int32_t>(*data % SLOT_NUM);
+    DataProfile dataProfile = CreateDataProfile(data, size);
     auto telRilData = telRilManager->GetTelRilData(slotId);
     if (telRilData != nullptr) {
         telRilData->ChangeDPToHalDataProfile(dataProfile);
         telRilData->ChangeDPToHalDataProfileWithApnTypes(dataProfile);
         telRilData->ChangeDPToHalDataProfileWithApnTypesforSlice(dataProfile);
     }
-    
-    // Create event pointer for API calls
     int32_t eventId = GetInt(data, size, index++);
     std::unique_ptr<uint8_t> object = std::make_unique<uint8_t>(*data);
     AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(eventId, object);
-    
-    // Test PDP context operations
     int32_t radioTechnology = GetInt(data, size, index++);
     bool isRoaming = static_cast<bool>(*data % 2);
     bool allowRoaming = static_cast<bool>(*data % 2);
     int32_t cid = GetInt(data, size, index++);
     int32_t reason = GetInt(data, size, index++);
-    
     if (telRilData != nullptr) {
         telRilData->ActivatePdpContext(radioTechnology, dataProfile, isRoaming, allowRoaming, event);
         telRilData->DeactivatePdpContext(cid, reason, event);
@@ -111,8 +106,6 @@ void DataProfileFunc(const uint8_t *data, size_t size)
         telRilData->GetLinkCapability(event);
         telRilData->CleanAllConnections(event);
     }
-    
-    // Test network slice operations with raw data
     std::vector<uint8_t> testBuffer(data, data + size);
     if (telRilData != nullptr && !testBuffer.empty()) {
         telRilData->SendUrspDecodeResult(testBuffer, event);
