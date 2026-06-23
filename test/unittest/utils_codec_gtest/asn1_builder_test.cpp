@@ -24,6 +24,7 @@
 #include "telephony_errors.h"
 #include "telephony_log_wrapper.h"
 #include "telephony_tag_def.h"
+#include "tel_aes_crypto_util.h"
 
 using namespace testing::ext;
 namespace OHOS {
@@ -159,6 +160,85 @@ HWTEST_F(Asn1BuilderTest, Asn1BuilderToHexStr_001, Function | MediumTest | Level
     res = builder->Asn1BuilderToHexStr(destStr);
     ret = res == 0 ? true : false;
     EXPECT_EQ(ret, TELEPHONY_ERR_SUCCESS);
+}
+
+HWTEST_F(Asn1BuilderTest, AesCryptoEncrypttest_001, Function | MediumTest | Level3)
+{
+    std::string srcData = "test_data";
+    uint8_t nonce[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2};
+    size_t len = 16;
+    std::string result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce, len);
+    EXPECT_NE(result, "");
+    uint8_t *nonce1 = nullptr;
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 18;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+    srcData = "";
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 16;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 16;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoEncrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+}
+
+HWTEST_F(Asn1BuilderTest, AesCryptoDecrypttest_001, Function | MediumTest | Level3)
+{
+    std::string srcData = "test_data";
+    uint8_t nonce[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2};
+    size_t len = 16;
+    std::string result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+    HksBlob keyAlias;
+    const char TEL_AES_KEY_ALIAS[] = "TelAesKeyAlias";
+    keyAlias.size = strlen(TEL_AES_KEY_ALIAS);
+    keyAlias.data = (uint8_t *)TEL_AES_KEY_ALIAS;
+    struct HksParamSet *decryptGcmParamSet = nullptr;
+    std::pair<char*, size_t> decryptDataPair;
+    decryptDataPair.first = nullptr;
+    decryptDataPair.second = 100;
+    result = TelAesCryptoUtils::AesCryptoDecryptInner(&keyAlias, decryptGcmParamSet, srcData);
+    EXPECT_TRUE(result.empty());
+    char testBuffer[50];
+    decryptDataPair.first = testBuffer;
+    decryptDataPair.second = 12;
+    result = TelAesCryptoUtils::AesCryptoDecryptInner(&keyAlias, decryptGcmParamSet, srcData);
+    EXPECT_TRUE(result.empty());
+    uint8_t *nonce1 = nullptr;
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 18;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+    srcData = "";
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 16;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce1, len);
+    EXPECT_EQ(result, "");
+    len = 16;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
+    len = 8;
+    result = TelAesCryptoUtils::AesCryptoDecrypt(srcData, nonce, len);
+    EXPECT_EQ(result, "");
 }
 #endif // TEL_TEST_UNSUPPORT
 } // namespace Telephony

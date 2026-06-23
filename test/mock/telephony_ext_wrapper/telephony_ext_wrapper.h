@@ -129,12 +129,13 @@ public:
     typedef void (*RegisterEsimSwitchNotify)(
         int32_t slotId, const std::shared_ptr<OHOS::AppExecFwk::EventHandler> &handler, int32_t what);
     typedef void (*ProcessCellScanNetwork)(int32_t slotId, bool isStart);
-    typedef bool (*GetManualNetworkSearchState)();
     typedef void (*RegistryCoreNotify)(
         int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     typedef void (*UnRegistryCoreNotify)(
         int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
-
+    typedef void (*SetActiveSim)(int32_t slotId, int32_t enable);
+    typedef int32_t (*GetRealSimCountExtFunc)(int32_t realSlotCount);
+    typedef bool (*GetResetActiveFlagFunc)(int32_t slotId, bool &isActive);
     // === members ===
     CHECK_OPC_VERSION_IS_UPDATE checkOpcVersionIsUpdate_ = nullptr;
     UPDATE_OPC_VERSION updateOpcVersion_ = nullptr;
@@ -212,9 +213,11 @@ public:
     void SendSimChgTypeInfo(int32_t slotId, int32_t type);
     bool ReportEventToChr(int32_t slotId, const char* scenario, int32_t cause);
     void ProcessCellScanNetworkFunc(int32_t slotId, bool isStart);
-    bool GetManualNetworkSearchStateFunc();
     void RegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     void UnRegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
+    void SetActiveSimFunc(int32_t slotId, int32_t enable);
+    int32_t GetRealSimCountExt(int32_t realSlotCount);
+    bool GetResetActiveFlag(int32_t slotId, bool &isActive);
 
 private:
     void* telephonyExtWrapperHandle_ = nullptr;
@@ -224,9 +227,11 @@ private:
     SendSimChgTypeInfoFunc sendSimChgTypeInfo_ = nullptr;
     ReportEventToChrFunc reportEventToChr_ = nullptr;
     ProcessCellScanNetwork processCellScanNetwork_ = nullptr;
-    GetManualNetworkSearchState getManualNetworkSearchState_ = nullptr;
     RegistryCoreNotify registryCoreNotify_ = nullptr;
     UnRegistryCoreNotify unRegistryCoreNotify_ = nullptr;
+    SetActiveSim setActiveSim_ = nullptr;
+    GetRealSimCountExtFunc getRealSimCountExt_ = nullptr;
+    GetResetActiveFlagFunc getResetActiveFlag_ = nullptr;
     void InitTelephonyExtWrapperForNetWork();
     void InitTelephonyExtWrapperForNetWork1();
     void InitTelephonyExtWrapperForVoiceMail();
@@ -234,6 +239,7 @@ private:
     void InitTelephonyExtWrapperForVSim();
     void InitTelephonyExtWrapperForApnCust();
     void InitTelephonyExtWrapperForSim();
+    void InitTelephonyExtWrapperForSim1();
     void InitTelephonyExtWrapperForOpkeyVersion();
     void InitTelephonyExtWrapperForOpnameVersion();
     void InitTelephonyExtWrapperForDynamicLoad();
@@ -376,6 +382,10 @@ inline bool IsDistributedCommunicationConnectedImpl()
 {
     return false;
 }
+inline int32_t GetRealSimCountExtImpl(int32_t realSlotCount)
+{
+    return realSlotCount;
+}
 inline int32_t SendSimChgTypeInfoImpl(int32_t slotId, int32_t type)
 {
     return 0;
@@ -385,14 +395,15 @@ inline int32_t ReportEventToChrImpl(int32_t slotId, const char* scenario, int32_
     return 0;
 }
 inline void ProcessCellScanNetworkImpl(int32_t slotId, bool isStart) {}
-inline bool GetManualNetworkSearchStateImpl()
-{
-    return false;
-}
 inline void RegistryCoreNotifyImpl(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {}
 inline void UnRegistryCoreNotifyImpl(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {}
+inline void SetActiveSimImpl(int32_t slotId, int32_t enable) {}
+inline bool GetResetActiveFlagImpl(int32_t slotId, bool &isActive)
+{
+    return false;
+}
 // =================== TelephonyExtWrapper 成员 inline 实现（绑定空实现） ===================
 inline TelephonyExtWrapper::TelephonyExtWrapper() = default;
 
@@ -403,6 +414,7 @@ inline void TelephonyExtWrapper::InitTelephonyExtWrapper()
     telephonyExtWrapperHandle_ = NONULL_HANDLE;
     InitTelephonyExtWrapperForDynamicLoad();
     InitTelephonyExtWrapperForSim();
+    InitTelephonyExtWrapperForSim1();
     InitTelephonyExtWrapperForNetWork();
     InitTelephonyExtWrapperForVoiceMail();
     InitTelephonyExtWrapperForCust();
@@ -452,7 +464,6 @@ inline void TelephonyExtWrapper::InitTelephonyExtWrapperForNetWork1()
     isInModem2Optimization_ = &IsInModem2OptimizationImpl;
     clearSignalInfoCache_ = &ClearSignalInfoCacheImpl;
     processCellScanNetwork_ = &ProcessCellScanNetworkImpl;
-    getManualNetworkSearchState_ = &GetManualNetworkSearchStateImpl;
     registryCoreNotify_ = &RegistryCoreNotifyImpl;
     unRegistryCoreNotify_ = &UnRegistryCoreNotifyImpl;
 }
@@ -519,6 +530,13 @@ inline void TelephonyExtWrapper::InitTelephonyExtWrapperForSim()
     reportEventToChr_ = &ReportEventToChrImpl;
 }
 
+inline void TelephonyExtWrapper::InitTelephonyExtWrapperForSim1()
+{
+    setActiveSim_ = &SetActiveSimImpl;
+    getRealSimCountExt_ = &GetRealSimCountExtImpl;
+    getResetActiveFlag_ = &GetResetActiveFlagImpl;
+}
+
 inline void TelephonyExtWrapper::InitTelephonyExtWrapperForOpkeyVersion()
 {
     getOpkeyVersion_ = &GetOpkeyVersionImpl;
@@ -570,14 +588,6 @@ inline void TelephonyExtWrapper::ProcessCellScanNetworkFunc(int32_t slotId, bool
     }
 }
 
-inline bool TelephonyExtWrapper::GetManualNetworkSearchStateFunc()
-{
-    if (getManualNetworkSearchState_ != nullptr) {
-        return getManualNetworkSearchState_();
-    }
-    return false;
-}
-
 inline void TelephonyExtWrapper::RegistryCoreNotifyFunc(int32_t slotId,
     const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
@@ -592,6 +602,29 @@ inline void TelephonyExtWrapper::UnRegistryCoreNotifyFunc(int32_t slotId,
     if (unRegistryCoreNotify_ != nullptr) {
         unRegistryCoreNotify_(slotId, handler, what);
     }
+}
+
+inline void TelephonyExtWrapper::SetActiveSimFunc(int32_t slotId, int32_t enable)
+{
+    if (setActiveSim_ != nullptr) {
+        setActiveSim_(slotId, enable);
+    }
+}
+
+inline int32_t TelephonyExtWrapper::GetRealSimCountExt(int32_t realSlotCount)
+{
+    if (getRealSimCountExt_ != nullptr) {
+        return getRealSimCountExt_(realSlotCount);
+    }
+    return realSlotCount;
+}
+
+inline bool TelephonyExtWrapper::GetResetActiveFlag(int32_t slotId, bool &isActive)
+{
+    if (getResetActiveFlag_ != nullptr) {
+        return getResetActiveFlag_(slotId, isActive);
+    }
+    return false;
 }
 #define TELEPHONY_EXT_WRAPPER ::OHOS::DelayedRefSingleton<TelephonyExtWrapper>::GetInstance()
 }  // namespace Telephony

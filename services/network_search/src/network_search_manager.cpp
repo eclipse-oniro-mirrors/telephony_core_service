@@ -22,7 +22,9 @@
 
 #include "core_service_errors.h"
 #include "core_service_hisysevent.h"
+#include "core_manager_inner.h"
 #include "enum_convert.h"
+#include "manual_network_scan.h"
 #include "mcc_pool.h"
 #include "network_search_types.h"
 #include "operator_name_utils.h"
@@ -175,6 +177,7 @@ bool NetworkSearchManager::OnInit()
         InitModuleBySlotId(slotId);
     }
     delayTime_ = GetDelayNotifyTime();
+    manualNetworkScan_ = std::make_shared<ManualNetworkScan>(shared_from_this());
     TELEPHONY_LOGI("NetworkSearchManager::Init success");
     return true;
 }
@@ -996,6 +999,8 @@ int32_t NetworkSearchManager::GetImei(int32_t slotId, std::u16string &imei)
             if (otherImei.empty()) {
                 TELEPHONY_LOGI("otherImei is empty");
             } else if (otherImei == imei) {
+                eventSender_->SendBase(slotId, RadioEvent::RADIO_GET_IMEI);
+                eventSender_->SendBase(otherSlotId, RadioEvent::RADIO_GET_IMEI);
                 TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d, imei is same", slotId, otherSlotId);
             } else {
                 TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d, imei is different", slotId, otherSlotId);
@@ -1098,7 +1103,6 @@ int32_t NetworkSearchManager::GetMeid(int32_t slotId, std::u16string &meid)
         eventSender_->SendBase(slotId, RadioEvent::RADIO_GET_MEID);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-    meid = inner->meid_;
     return TELEPHONY_ERR_SUCCESS;
 }
 
@@ -1223,16 +1227,6 @@ int32_t NetworkSearchManager::HandleRrcStateChanged(int32_t slotId, int32_t stat
         inner->networkSearchHandler_->HandleRrcStateChanged(status);
     }
     return TELEPHONY_ERR_SUCCESS;
-}
-
-int32_t NetworkSearchManager::RevertLastTechnology(int32_t slotId)
-{
-    auto inner = FindManagerInner(slotId);
-    if (inner == nullptr || inner->networkSearchHandler_ == nullptr) {
-        TELEPHONY_LOGE("slotId:%{public}d inner is null", slotId);
-        return TELEPHONY_ERR_LOCAL_PTR_NULL;
-    }
-    return inner->networkSearchHandler_->RevertLastTechnology();
 }
 
 int32_t NetworkSearchManager::GetRrcConnectionState(int32_t slotId, int32_t &status)
@@ -1420,81 +1414,6 @@ int32_t NetworkSearchManager::GetDelayNotifyTime()
     return delayTime;
 }
 
-int32_t NetworkSearchManager::HandleNotifyStateChangeWithDelay(int32_t slotId, bool isNeedDelay)
-{
-    auto inner = FindManagerInner(slotId);
-    if (inner == nullptr || inner->networkSearchHandler_ == nullptr) {
-        TELEPHONY_LOGE("slotId:%{public}d inner is null", slotId);
-        return TELEPHONY_ERR_LOCAL_PTR_NULL;
-    }
-
-    auto delayEvent = AppExecFwk::InnerEvent::Get(RadioEvent::DELAY_NOTIFY_STATE_CHANGE);
-    uint32_t delayEventId = static_cast<uint32_t>(RadioEvent::DELAY_NOTIFY_STATE_CHANGE);
-    if (isNeedDelay) {
-        if (inner->networkSearchHandler_->HasInnerEvent(delayEventId)) {
-            TELEPHONY_LOGI("Has delay event, return. slotId:%{public}d", slotId);
-        } else {
-            inner->networkSearchHandler_->SendEvent(delayEvent, delayTime_);
-            TELEPHONY_LOGI("Need delay, delayTime:%{public}d slotId:%{public}d", delayTime_, slotId);
-        }
-    } else {
-        TELEPHONY_LOGI("Do not need delay, slotId:%{public}d", slotId);
-        if (inner->networkSearchHandler_->HasInnerEvent(delayEventId)) {
-            TELEPHONY_LOGI("Remove delay event, slotId:%{public}d", slotId);
-            inner->networkSearchHandler_->RemoveEvent(delayEventId);
-        }
-        auto event = AppExecFwk::InnerEvent::Get(RadioEvent::NOTIFY_STATE_CHANGE);
-        inner->networkSearchHandler_->NotifyStateChange(event);
-    }
-    return TELEPHONY_ERR_SUCCESS;
-}
-
-bool NetworkSearchManager::IsNeedDelayNotify(int32_t slotId)
-{
-    auto inner = FindManagerInner(slotId);
-    if (inner == nullptr || inner->networkSearchHandler_ == nullptr) {
-        TELEPHONY_LOGE("slotId:%{public}d inner is null", slotId);
-        return false;
-    }
-    if ((inner->networkSearchState_ == nullptr) || (inner->networkSearchState_->GetNetworkStatus() == nullptr)) {
-        TELEPHONY_LOGE("NetworkSearchManager::IsNeedDelayNotify failed due to nullptr!");
-        return false;
-    }
-    if (delayTime_ <= INVALID_DELAY_TIME) {
-        TELEPHONY_LOGD("The system properties are not configured with a valid delay time.");
-        return false;
-    }
-    int32_t networkCapabilityState = 0;
-    GetNetworkCapability(slotId, SERVICE_TYPE_NR, networkCapabilityState);
-    if (networkCapabilityState == SERVICE_ABILITY_OFF) {
-        TELEPHONY_LOGI("The NR switch is closed.");
-        return false;
-    }
-    RegServiceState regState = inner->networkSearchState_->GetNetworkStatus()->GetRegStatus();
-    if (regState != RegServiceState::REG_STATE_IN_SERVICE) {
-        TELEPHONY_LOGI("The reg state is no service.");
-        return false;
-    }
-    RadioTech cfgTech = inner->networkSearchState_->GetNetworkStatus()->GetCfgTech();
-    if ((cfgTech != RadioTech::RADIO_TECHNOLOGY_LTE) && (cfgTech != RadioTech::RADIO_TECHNOLOGY_LTE_CA)) {
-        TELEPHONY_LOGI("The cfgTech[%{public}d] is not LTE, slotId:%{public}d", cfgTech, slotId);
-        return false;
-    }
-    if (inner->hasCall_) {
-        TELEPHONY_LOGI("Has call, slotId:%{public}d", slotId);
-        return false;
-    }
-    RadioTech lastCfgTech = inner->networkSearchState_->GetNetworkStatus()->GetLastCfgTech();
-    RadioTech lastPsRadioTech = inner->networkSearchState_->GetNetworkStatus()->GetLastPsRadioTech();
-    if ((lastCfgTech == RadioTech::RADIO_TECHNOLOGY_NR) && (lastPsRadioTech != RadioTech::RADIO_TECHNOLOGY_NR) &&
-        (cfgTech == RadioTech::RADIO_TECHNOLOGY_LTE || (cfgTech == RadioTech::RADIO_TECHNOLOGY_LTE_CA))) {
-        TELEPHONY_LOGI(
-            "lastCfgTech:%{public}d lastPsTech:%{public}d slotId:%{public}d", lastCfgTech, lastPsRadioTech, slotId);
-        return true;
-    }
-    return false;
-}
-
 int32_t NetworkSearchManager::ProcessNotifyStateChangeEvent(int32_t slotId)
 {
     TELEPHONY_LOGI("Start process network state notify event, slotId:%{public}d", slotId);
@@ -1503,12 +1422,13 @@ int32_t NetworkSearchManager::ProcessNotifyStateChangeEvent(int32_t slotId)
         TELEPHONY_LOGE("slotId:%{public}d inner is null", slotId);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-    bool isNeedDelay = IsNeedDelayNotify(slotId);
-    if (isNeedDelay) {
-        TELEPHONY_LOGI("revert last tech. slotId:%{public}d", slotId);
-        inner->networkSearchHandler_->RevertLastTechnology();
+
+    uint32_t notifyStateEventId = static_cast<uint32_t>(RadioEvent::NOTIFY_STATE_CHANGE);
+    if (!(inner->networkSearchHandler_->HasInnerEvent(notifyStateEventId))) {
+        auto event = AppExecFwk::InnerEvent::Get(RadioEvent::NOTIFY_STATE_CHANGE);
+        inner->networkSearchHandler_->SendEvent(event);
     }
-    return HandleNotifyStateChangeWithDelay(slotId, isNeedDelay);
+    return TELEPHONY_ERR_SUCCESS;
 }
 
 bool NetworkSearchManager::IsRadioFirstPowerOn(int32_t slotId)
@@ -1992,7 +1912,7 @@ void NetworkSearchManager::UpdateDeviceState(int32_t slotId, bool isEnterStrMode
         return;
     }
     if (isNeedUpdateNetworkState && inner->networkSearchHandler_ != nullptr) {
-        auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_NETWORK_STATE);
+        auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_NETWORK_STATE, true);
         inner->networkSearchHandler_->SendEvent(event);
     }
     if (inner->deviceStateHandler_ != nullptr) {
@@ -2002,87 +1922,47 @@ void NetworkSearchManager::UpdateDeviceState(int32_t slotId, bool isEnterStrMode
 
 int32_t NetworkSearchManager::GetManualNetworkScanState(int32_t slotId, NSCALLBACK &callback)
 {
-    if (callback == nullptr) {
-        TELEPHONY_LOGE("NetworSearchManager::GetManualNetworkScanState callback is null");
+    if (manualNetworkScan_ == nullptr) {
+        TELEPHONY_LOGE("manualNetworkScan_ is null");
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-    bool isScanning = GetManualNetworkScanState();
-    MessageParcel data;
-    data.WriteInterfaceToken(INetworkSearchCallback::GetDescriptor());
-    if (!data.WriteBool(isScanning) || !data.WriteInt32(TELEPHONY_SUCCESS)) {
-        TELEPHONY_LOGE("GetManualNetworkScanState fail slotId:%{public}d", slotId);
-        return TELEPHONY_ERR_WRITE_DATA_FAIL;
-    }
-    callback->OnNetworkSearchCallback(
-        INetworkSearchCallback::NetworkSearchCallback::GET_MANUAL_NETWORK_SCAN_STATUS_RESULT, data);
-    return TELEPHONY_ERR_SUCCESS;
+    return manualNetworkScan_->GetManualNetworkScanState(slotId, callback);
 }
 
 int32_t NetworkSearchManager::StartManualNetworkScanCallback(int32_t slotId,
     const sptr<INetworkSearchCallback> &callback)
 {
-    int32_t ret = ManualNetworkScanState(slotId, true);
-    if (ret != TELEPHONY_ERR_SUCCESS) {
-        return ret;
+    if (manualNetworkScan_ == nullptr) {
+        TELEPHONY_LOGE("manualNetworkScan_ is null");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-    std::lock_guard<std::mutex> lock(mutexScan_);
-    for (auto iter = listManualScanCallbackRecord_.begin(); iter != listManualScanCallbackRecord_.end();) {
-        if (iter->slotId == slotId) {
-            iter = listManualScanCallbackRecord_.erase(iter);
-        } else {
-            ++iter;
-        }
-    }
-    ManualScanCallbackRecord scanRecord;
-    scanRecord.slotId = slotId;
-    scanRecord.callback = callback;
-    listManualScanCallbackRecord_.push_back(scanRecord);
-    return TELEPHONY_ERR_SUCCESS;
+    return manualNetworkScan_->StartManualNetworkScanCallback(slotId, callback);
 }
 
 int32_t NetworkSearchManager::StopManualNetworkScanCallback(int32_t slotId)
 {
-    if (GetManualNetworkScanState()) {
-        ManualNetworkScanState(slotId, false);
+    if (manualNetworkScan_ == nullptr) {
+        TELEPHONY_LOGE("manualNetworkScan_ is null");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-
-    return TELEPHONY_ERR_SUCCESS;
+    return manualNetworkScan_->StopManualNetworkScanCallback(slotId);
 }
 
 void NetworkSearchManager::NotifyManualScanStateChanged(int32_t slotId, bool isFinish,
     const sptr<NetworkSearchResult> &networkSearchResult)
 {
-    for (auto iter = listManualScanCallbackRecord_.begin(); iter != listManualScanCallbackRecord_.end();) {
-        if (iter->slotId == slotId) {
-            if (iter->callback == nullptr) {
-                TELEPHONY_LOGE("callback is nullptr from listManualScanCallbackRecord_");
-                iter = listManualScanCallbackRecord_.erase(iter);
-                continue;
-            }
-            MessageParcel data;
-            data.WriteInterfaceToken(INetworkSearchCallback::GetDescriptor());
-            networkSearchResult->Marshalling(data);
-            if (!data.WriteBool(isFinish) || !data.WriteInt32(slotId)) {
-                TELEPHONY_LOGE("NotifyManualScanStateChanged fail slotId:%{public}d", slotId);
-                return;
-            }
-            iter->callback->OnNetworkSearchCallback(
-                INetworkSearchCallback::NetworkSearchCallback::START_MANUAL_NETWORK_SCAN_STATUS_RESULT, data);
-
-            if (isFinish) {
-                iter = listManualScanCallbackRecord_.erase(iter);
-                continue;
-            }
-        }
-        ++iter;
+    if (manualNetworkScan_ == nullptr) {
+        TELEPHONY_LOGE("manualNetworkScan_ is null");
+        return;
     }
+    manualNetworkScan_->NotifyManualScanStateChanged(slotId, isFinish, networkSearchResult);
 }
 
-int32_t NetworkSearchManager::ManualNetworkScanState(int32_t slotId, bool isStart)
+int32_t NetworkSearchManager::StartOrStopManualNetworkScan(int32_t slotId, bool isStart)
 {
     auto inner = FindManagerInner(slotId);
     if (inner == nullptr || inner->networkSearchHandler_ == nullptr) {
-        TELEPHONY_LOGE("NetworkSearchManager::ManualNetworkScanState slotId:%{public}d inner is null", slotId);
+        TELEPHONY_LOGE("StartOrStopManualNetworkScan slotId:%{public}d inner is null", slotId);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     auto networkSearchHandler = inner->networkSearchHandler_;
@@ -2094,13 +1974,41 @@ int32_t NetworkSearchManager::ManualNetworkScanState(int32_t slotId, bool isStar
             RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST);
     }
 
-    TELEPHONY_EXT_WRAPPER.ProcessCellScanNetworkFunc(slotId, isStart);
+    std::unique_lock<ffrt::shared_mutex> lock(mutexManual_);
+    isManualNetworkSearching_ = isStart;
+    SimState simState = SimState::SIM_STATE_UNKNOWN;
+    if (simManager_ != nullptr) {
+        simManager_->GetSimState(slotId, simState);
+    }
+    if (simState == SimState::SIM_STATE_NOT_PRESENT || simState == SimState::SIM_STATE_UNKNOWN) {
+        isManualSearchNeedFilterInfo_ = false;
+        TELEPHONY_EXT_WRAPPER.ProcessCellScanNetworkFunc(slotId, isStart);
+    } else {
+        isManualSearchNeedFilterInfo_ = true;
+        if (isStart) {
+            int32_t ret = CoreManagerInner::GetInstance().GetNetworkSearchInformation(
+                slotId, static_cast<int32_t>(RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT), networkSearchHandler);
+            if (ret != Telephony::TELEPHONY_ERR_SUCCESS) {
+                auto manualScanResult = std::make_shared<ManualScanResult>();
+                manualScanResult->isFinished = true;
+                auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+                networkSearchHandler->SendEvent(event);
+            }
+        }
+    }
     return TELEPHONY_ERR_SUCCESS;
 }
 
 bool NetworkSearchManager::GetManualNetworkScanState()
 {
-    return TELEPHONY_EXT_WRAPPER.GetManualNetworkSearchStateFunc();
+    std::shared_lock<ffrt::shared_mutex> lock(mutexManual_);
+    return isManualNetworkSearching_;
+}
+
+bool NetworkSearchManager::IsManualSearchNeedFilterInfo()
+{
+    std::shared_lock<ffrt::shared_mutex> lock(mutexManual_);
+    return isManualSearchNeedFilterInfo_;
 }
 } // namespace Telephony
 } // namespace OHOS

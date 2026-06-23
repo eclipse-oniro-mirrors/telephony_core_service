@@ -73,6 +73,7 @@ ohos_unittest("tel_core_service_gtest") {
     "netmanager_base:net_conn_manager_if",
     "netmanager_ext:net_tether_manager_if",
     "power_manager:powermgr_client",
+    "protobuf:protobuf_lite",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "telephony_data:tel_telephony_data",
@@ -477,6 +478,7 @@ ohos_unittest("tel_sim_manager_gtest") {
 }
 
 ohos_unittest("tel_core_zero_branch_gtest") {
+  use_exceptions = true
   install_enable = true
   subsystem_name = "telephony"
   part_name = "core_service"
@@ -493,6 +495,7 @@ ohos_unittest("tel_core_zero_branch_gtest") {
 
     # Test cases
     "zero_branch_test.cpp",
+    "zero_branch_test2.cpp",
   ]
 
   include_dirs = [
@@ -1092,6 +1095,7 @@ ohos_unittest("tel_sim_zero_branch_gtest") {
 
     # Test cases
     "zero_branch_test_sim_ril.cpp",
+    "zero_branch_test_sim_ril2.cpp",
   ]
 
   include_dirs = [
@@ -1394,7 +1398,6 @@ ohos_unittest("tel_network_search_branch_gtest") {
     "libphonenumber:phonenumber_standard",
     "netmanager_base:net_conn_manager_if",
     "netmanager_ext:net_tether_manager_if",
-    "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
@@ -1412,6 +1415,11 @@ ohos_unittest("tel_network_search_branch_gtest") {
       "location:locator_sdk",
     ]
     defines += [ "ABILITY_LOCATION_SUPPORT" ]
+  }
+
+  if (defined(deps_powermgr_ext) && deps_powermgr_ext) {
+    external_deps += [ "power_manager:powermgr_client" ]
+    defines += [ "ABILITY_POWER_SUPPORT" ]
   }
 
   cflags = [
@@ -1487,6 +1495,7 @@ ohos_unittest("tel_core_service_native_branch_gtest") {
     "netmanager_base:net_conn_manager_if",
     "netmanager_ext:net_tether_manager_if",
     "power_manager:powermgr_client",
+    "protobuf:protobuf_lite",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]

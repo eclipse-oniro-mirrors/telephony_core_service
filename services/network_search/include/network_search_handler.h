@@ -115,7 +115,7 @@ private:
     void ImsiLoadedReady(const AppExecFwk::InnerEvent::Pointer &event);
     void SimRecordsLoaded(const AppExecFwk::InnerEvent::Pointer &);
     void RadioStateChange(const AppExecFwk::InnerEvent::Pointer &event);
-    void GetNetworkStateInfo(const AppExecFwk::InnerEvent::Pointer &);
+    void GetNetworkStateInfo(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioRestrictedState(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioRilDataRegState(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioRilVoiceRegState(const AppExecFwk::InnerEvent::Pointer &event);
@@ -146,6 +146,7 @@ private:
     void GetNrOptionModeResponse(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioGetRrcConnectionState(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioResidentNetworkChange(const AppExecFwk::InnerEvent::Pointer &event);
+    void ManualGetPlmnListResult(const AppExecFwk::InnerEvent::Pointer &event);
     void ManualScanStateChanged(const AppExecFwk::InnerEvent::Pointer &event);
 #ifdef CORE_SERVICE_SATELLITE
     void SatelliteStatusChanged(const AppExecFwk::InnerEvent::Pointer &event);

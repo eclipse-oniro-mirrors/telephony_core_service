@@ -32,6 +32,7 @@
 namespace OHOS {
 namespace Telephony {
 class SimManager;
+class MultiSimHelper;
 class MultiSimController : public TelEventHandler {
 public:
     MultiSimController(std::shared_ptr<Telephony::ITelRilManager> telRilManager,
@@ -72,8 +73,8 @@ public:
     int32_t GetSimId(int32_t slotId);
     int32_t SaveImsSwitch(int32_t slotId, int32_t imsSwitchValue);
     int32_t QueryImsSwitch(int32_t slotId, int32_t &imsSwitchValue);
-    bool GetListFromDataBase();
-    bool GetAllListFromDataBase();
+    bool GetListFromDataBase(bool isNeedProtectiveRetry = true);
+    bool GetAllListFromDataBase(bool isNeedProtectiveRetry = true);
     int32_t GetActiveSimAccountInfoList(bool denied, std::vector<IccAccountInfo> &iccAccountInfoList);
     int32_t GetAllSimAccountInfoList(bool denied, std::vector<IccAccountInfo> &iccAccountInfoList);
     int32_t GetRadioProtocolTech(int32_t slotId);
@@ -90,10 +91,10 @@ public:
     }
     int32_t SavePrimarySlotId(int32_t slotId);
     int32_t GetDefaultMainSlotByIccId();
-    bool isNeedRefreshLoadedSlot(int32_t slotId);
     int32_t InsertEsimData(const std::string &iccId, int32_t esimLabel, const std::string &operatorName);
     int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel);
-    int32_t SetSimLabelIndex(const std::string &iccId, int32_t labelIndex);
+    int32_t SetSimLabelIndex(int32_t simId, int32_t labelIndex);
+    int32_t SetSimLabelIndexByIccId(const std::string &iccId, int32_t labelIndex);
     bool IsEsim(int32_t slotId);
     int32_t ClearSimLabel(SimType simType);
     int32_t UpdateSimPresent(int32_t slotId, bool isShowPresent);
@@ -103,13 +104,14 @@ public:
 
 public:
     int32_t unInitModemSlotId_ = INVALID_VALUE;
-    std::unordered_map<int32_t, std::string> loadedSimCardInfo_;
     ffrt::shared_mutex loadedSimCardInfoMutex_;
     static constexpr const char *PHONE_NUMBER_PREF = "sim_number_";
     enum {
         SET_PRIMARY_SLOT_RETRY_EVENT = 0,
         RIL_SET_PRIMARY_SLOT_TIMEOUT_EVENT,
         WAIT_FOR_ALL_CARDS_READY_EVENT,
+        REFRESH_LOCAL_CACHE_RETRY,
+        REFRESH_ALL_LOCAL_CACHE_RETRY,
     };
     std::vector<bool> isSimSlotsMapping_ = {false, false};
 
@@ -175,6 +177,7 @@ private:
     bool IsESimUpdateStatus(int32_t slotId);
     void SimDataBuilder(int32_t slotId, DataShare::DataShareValuesBucket &values, const std::string &iccId,
         int32_t simLabel, bool isEsim);
+    int32_t UpdateDBActiveByIccId(const std::string iccId, int32_t enable);
     
 private:
     const int32_t IMS_SWITCH_STATUS_UNKNOWN = -1;
@@ -200,6 +203,7 @@ private:
     std::vector<IccAccountInfo> allIccAccountInfoList_;
     std::vector<SimRdbInfo> allLocalCacheInfo_;
     ffrt::shared_mutex mutex_;
+    ffrt::shared_mutex simStateManagerMutex_;
     std::shared_ptr<RadioProtocolController> radioProtocolController_ = nullptr;
     std::vector<int> isSetActiveSimInProgress_;
     std::weak_ptr<SimManager> simManager_;
@@ -214,6 +218,9 @@ private:
     bool setPrimarySlotResponseResult_ = false;
     bool isRilSetPrimarySlotSupport_ = false;
     bool isSupportEsimMep_ = false;
+    std::shared_ptr<MultiSimHelper>  multiSimHelper_;
+    int refreshLocalCacheRemainCount_ = 0;
+    int refreshAllLocalCacheRemainCount_ = 0;
 };
 } // namespace Telephony
 } // namespace OHOS

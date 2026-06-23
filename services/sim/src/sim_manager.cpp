@@ -24,9 +24,13 @@
 #include "telephony_errors.h"
 #include "telephony_ext_wrapper.h"
 #include "telephony_permission.h"
+#include "telephony_common_utils.h"
 
 namespace OHOS {
 namespace Telephony {
+static constexpr int32_t SIM_LABEL_INDEX_MIN = 1;
+static constexpr int32_t SIM_LABEL_INDEX_MAX = 10;
+
 SimManager::SimManager(std::shared_ptr<ITelRilManager> telRilManager) : telRilManager_(telRilManager)
 {
     TELEPHONY_LOGI("SimManager::SimManager()");
@@ -653,6 +657,7 @@ int32_t SimManager::GetSimId(int32_t slotId)
 
 int32_t SimManager::GetOperatorConfigs(int32_t slotId, OperatorConfig &poc)
 {
+    std::shared_lock<ffrt::shared_mutex> lck(mtx_);
     if ((!IsValidSlotId(slotId)) || (simAccountManager_[slotId] == nullptr)) {
         TELEPHONY_LOGE("simAccountManager is null!");
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
@@ -1432,13 +1437,30 @@ int32_t SimManager::InsertEsimData(const std::string &iccId, int32_t esimLabel, 
     return ret;
 }
 
-int32_t SimManager::SetSimLabelIndex(const std::string &iccId, int32_t labelIndex)
+int32_t SimManager::SetSimLabelIndex(int32_t simId, int32_t simLabelIndex)
+{
+    if (simLabelIndex < SIM_LABEL_INDEX_MIN || simLabelIndex > SIM_LABEL_INDEX_MAX) {
+        TELEPHONY_LOGE("simLabelIndex is invalid, simLabelIndex = %{public}d", simLabelIndex);
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    if (multiSimController_ == nullptr) {
+        TELEPHONY_LOGE("multiSimController_ is nullptr");
+        return INVALID_VALUE;
+    }
+    int32_t ret = multiSimController_->SetSimLabelIndex(simId, simLabelIndex);
+    if (ret == TELEPHONY_ERR_SUCCESS && multiSimMonitor_ != nullptr) {
+        multiSimMonitor_->NotifySimAccountChanged();
+    }
+    return ret;
+}
+
+int32_t SimManager::SetSimLabelIndexByIccId(const std::string &iccId, int32_t labelIndex)
 {
     if (multiSimController_ == nullptr) {
         TELEPHONY_LOGE("multiSimController_ is nullptr");
         return INVALID_VALUE;
     }
-    int32_t ret = multiSimController_->SetSimLabelIndex(iccId, labelIndex);
+    int32_t ret = multiSimController_->SetSimLabelIndexByIccId(iccId, labelIndex);
     if (ret == TELEPHONY_ERR_SUCCESS && multiSimMonitor_ != nullptr) {
         multiSimMonitor_->NotifySimAccountChanged();
     }
@@ -1560,15 +1582,7 @@ int32_t SimManager::GetMaxSimCount()
 int32_t SimManager::GetRealSimCount()
 {
     int32_t realSlotCount = SIM_SLOT_COUNT_REAL;
-    if (realSlotCount > 0) { // phone or not wifi device
-        return realSlotCount;
-    }
-
-    if (TELEPHONY_EXT_WRAPPER.isDistributedCommunicationConnected_ != nullptr &&
-        TELEPHONY_EXT_WRAPPER.isDistributedCommunicationConnected_()) {
-        return DC_MAX_SLOT_COUNT;
-    }
-    return realSlotCount;
+    return TELEPHONY_EXT_WRAPPER.GetRealSimCountExt(realSlotCount);
 }
 } // namespace Telephony
 } // namespace OHOS

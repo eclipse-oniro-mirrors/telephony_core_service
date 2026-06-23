@@ -131,11 +131,13 @@ public:
     typedef void (*RegisterEsimSwitchNotify)(
         int32_t slotId, const std::shared_ptr<OHOS::AppExecFwk::EventHandler> &handler, int32_t what);
     typedef void (*ProcessCellScanNetwork)(int32_t slotId, bool isStart);
-    typedef bool (*GetManualNetworkSearchState)();
     typedef void (*RegistryCoreNotify)(
         int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     typedef void (*UnRegistryCoreNotify)(
         int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
+    typedef void (*SetActiveSim)(int32_t slotId, int32_t enable);
+    typedef int32_t (*GetRealSimCountExtFunc)(int32_t realSlotCount);
+    typedef bool (*GetResetActiveFlagFunc)(int32_t slotId, bool &isActive);
 
     CHECK_OPC_VERSION_IS_UPDATE checkOpcVersionIsUpdate_ = nullptr;
     UPDATE_OPC_VERSION updateOpcVersion_ = nullptr;
@@ -214,9 +216,11 @@ public:
     void SendSimChgTypeInfo(int32_t slotId, int32_t type);
     bool ReportEventToChr(int32_t slotId, const char* scenario, int32_t cause);
     void ProcessCellScanNetworkFunc(int32_t slotId, bool isStart);
-    bool GetManualNetworkSearchStateFunc();
     void RegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     void UnRegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
+    void SetActiveSimFunc(int32_t slotId, int32_t enable);
+    int32_t GetRealSimCountExt(int32_t realSlotCount);
+    bool GetResetActiveFlag(int32_t slotId, bool &isActive);
 
 private:
     void* telephonyExtWrapperHandle_ = nullptr;
@@ -229,6 +233,7 @@ private:
     void InitTelephonyExtWrapperForVSim();
     void InitTelephonyExtWrapperForApnCust();
     void InitTelephonyExtWrapperForSim();
+    void InitTelephonyExtWrapperForSim1();
     void InitTelephonyExtWrapperForOpkeyVersion();
     void InitTelephonyExtWrapperForOpnameVersion();
     void InitTelephonyExtWrapperForDynamicLoad();
@@ -236,9 +241,11 @@ private:
     SendSimChgTypeInfoFunc sendSimChgTypeInfo_ = nullptr;
     ReportEventToChrFunc reportEventToChr_ = nullptr;
     ProcessCellScanNetwork processCellScanNetwork_ = nullptr;
-    GetManualNetworkSearchState getManualNetworkSearchState_ = nullptr;
     RegistryCoreNotify registryCoreNotify_ = nullptr;
     UnRegistryCoreNotify unRegistryCoreNotify_ = nullptr;
+    SetActiveSim setActiveSim_ = nullptr;
+    GetRealSimCountExtFunc getRealSimCountExt_ = nullptr;
+    GetResetActiveFlagFunc getResetActiveFlag_ = nullptr;
 };
 
 #define TELEPHONY_EXT_WRAPPER ::OHOS::DelayedRefSingleton<TelephonyExtWrapper>::GetInstance()

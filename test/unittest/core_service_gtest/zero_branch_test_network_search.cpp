@@ -36,6 +36,8 @@
 #include "telephony_errors.h"
 #include "telephony_log_wrapper.h"
 #include "telephony_data_helper.h"
+#include "manual_network_scan_callback_death_recipient.h"
+#include "ims_reg_info_callback_gtest.h"
 #include "nativetoken_kit.h"
 #include "telephony_ext_wrapper.h"
 #include "network_utils.h"
@@ -583,6 +585,24 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_OperatorName_005, Function | MediumT
     operatorName->simManager_ = nullptr;
     EXPECT_EQ(operatorName->GetRoamStateBySimFile(netPlmn), false);
 }
+
+/**
+ * @tc.number   Telephony_OperatorName_006
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_OperatorName_006, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchState = std::make_shared<NetworkSearchState>(networkSearchManager, INVALID_SLOTID);
+    auto operatorName = std::make_shared<OperatorName>(
+        networkSearchState, simManager, networkSearchManager, INVALID_SLOTID);
+    sptr<NetworkState> networkState = new NetworkState;
+    operatorName->NotifyGsmSpnChanged(RegServiceState::REG_STATE_IN_SERVICE, networkState, "");
+    EXPECT_FALSE(operatorName->IsTtsSpecOpName());
+}
  
 /**
  * @tc.number   Telephony_NetworkSearchState_001
@@ -899,8 +919,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_005, Function |
     EXPECT_NE(networkSearchManager->GetUniqueDeviceId(INVALID_SLOTID, result), TELEPHONY_ERR_SUCCESS);
     EXPECT_NE(networkSearchManager->HandleRrcStateChanged(INVALID_SLOTID, status), TELEPHONY_ERR_SUCCESS);
     EXPECT_NE(networkSearchManager->HandleRrcStateChanged(slotId, status), TELEPHONY_ERR_SUCCESS);
-    EXPECT_NE(networkSearchManager->RevertLastTechnology(INVALID_SLOTID), TELEPHONY_ERR_SUCCESS);
-    EXPECT_NE(networkSearchManager->RevertLastTechnology(slotId), TELEPHONY_ERR_SUCCESS);
     EXPECT_NE(networkSearchManager->GetRrcConnectionState(INVALID_SLOTID, status), TELEPHONY_ERR_SUCCESS);
     EXPECT_NE(networkSearchManager->UpdateRrcConnectionState(slotId, status), TELEPHONY_ERR_SUCCESS);
     NrMode mode = NrMode::NR_MODE_UNKNOWN;
@@ -909,8 +927,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_005, Function |
     EXPECT_NE(networkSearchManager->SetNrOptionMode(slotId, 1, networkSearchCallback), TELEPHONY_ERR_SUCCESS);
     EXPECT_EQ(networkSearchManager->GetNrState(slotId), NrState::NR_STATE_NOT_SUPPORT);
     EXPECT_NE(networkSearchManager->NotifyCallStatusToNetworkSearch(slotId, 0), TELEPHONY_ERR_SUCCESS);
-    EXPECT_NE(networkSearchManager->HandleNotifyStateChangeWithDelay(INVALID_SLOTID, false), TELEPHONY_ERR_SUCCESS);
-    EXPECT_FALSE(networkSearchManager->IsNeedDelayNotify(INVALID_SLOTID));
     EXPECT_NE(networkSearchManager->ProcessNotifyStateChangeEvent(INVALID_SLOTID), TELEPHONY_ERR_SUCCESS);
     EXPECT_FALSE(networkSearchManager->RemoveManagerInner(INVALID_SLOTID));
     networkSearchManager->UnRegisterCoreNotify(slotId, networkSearchHandler, 1);
@@ -941,10 +957,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_006, Function |
     ImsRegInfo info;
     sptr<INetworkSearchCallback> networkSearchCallback = nullptr;
     nsm->AddManagerInner(INVALID_SLOTID, inner);
-    nsm->RevertLastTechnology(INVALID_SLOTID);
-    nsm->IsNeedDelayNotify(INVALID_SLOTID);
-    nsm->HandleNotifyStateChangeWithDelay(INVALID_SLOTID, true);
-    nsm->HandleNotifyStateChangeWithDelay(INVALID_SLOTID, false);
     nsm->InitSimRadioProtocol(INVALID_SLOTID);
     nsm->UnregisterImsRegInfoCallback(INVALID_SLOTID, ImsServiceType::TYPE_SMS, tokenId);
     EXPECT_EQ(nsm->HandleRrcStateChanged(INVALID_SLOTID, 0), TELEPHONY_ERR_FAIL);
@@ -956,7 +968,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_006, Function |
     EXPECT_EQ(nsm->NotifyCallStatusToNetworkSearch(INVALID_SLOTID, -1), TELEPHONY_ERR_SUCCESS);
     inner->networkSearchState_ = nullptr;
     EXPECT_EQ(nsm->GetImsRegStatus(0, ImsServiceType::TYPE_VOICE, info), TELEPHONY_ERR_LOCAL_PTR_NULL);
-    EXPECT_FALSE(nsm->IsNeedDelayNotify(INVALID_SLOTID));
     inner->networkSearchHandler_ = nullptr;
     EXPECT_EQ(nsm->SendUpdateCellLocationRequest(INVALID_SLOTID), TELEPHONY_ERR_LOCAL_PTR_NULL);
     EXPECT_TRUE(nsm->RemoveManagerInner(INVALID_SLOTID));
@@ -1161,55 +1172,191 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_012, Function |
     std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
     std::shared_ptr<SimManager> simManager = nullptr;
     auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
-    auto networkSearchState = std::make_shared<NetworkSearchState>(networkSearchManager, 0);
     auto networkSearchHandler =
         std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
-    auto networkSearchState1 = std::make_shared<NetworkSearchState>(networkSearchManager, 1);
-    auto networkSearchHandler1 =
-        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 1);
-
-    EXPECT_EQ(networkSearchManager->GetManualNetworkScanState(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
-    EXPECT_EQ(networkSearchManager->StopManualNetworkScanCallback(0), TELEPHONY_ERR_SUCCESS);
-    networkSearchManager->NotifyManualScanStateChanged(0, true, nullptr);
     auto inner = std::make_shared<NetworkSearchManagerInner>();
-    inner->networkSearchState_ = networkSearchState;
-    inner->observerHandler_ = std::make_unique<ObserverHandler>();
     inner->networkSearchHandler_ = networkSearchHandler;
-    auto inner1 = std::make_shared<NetworkSearchManagerInner>();
-    inner1->networkSearchState_ = networkSearchState1;
-    inner1->observerHandler_ = std::make_unique<ObserverHandler>();
-    inner1->networkSearchHandler_ = networkSearchHandler1;
-    auto inner2 = std::make_shared<NetworkSearchManagerInner>();
     networkSearchManager->AddManagerInner(0, inner);
+    auto inner1 = std::make_shared<NetworkSearchManagerInner>();
     networkSearchManager->AddManagerInner(1, inner1);
-    networkSearchManager->AddManagerInner(2, inner2);
-
+    networkSearchManager->manualNetworkScan_ = std::make_shared<ManualNetworkScan>(networkSearchManager);
     sptr<NetworkSearchTestCallbackStub> callback(new NetworkSearchTestCallbackStub());
-    sptr<NetworkSearchTestCallbackStub> callback1(new NetworkSearchTestCallbackStub());
     EXPECT_EQ(networkSearchManager->GetManualNetworkScanState(0, callback), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_SUCCESS);
-    networkSearchManager->NotifyManualScanStateChanged(0, true, nullptr);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(0, callback1), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(1, nullptr), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(2, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(
+        networkSearchManager->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_ADD_DEATH_RECIPIENT_FAIL);
+    EXPECT_EQ(networkSearchManager->StopManualNetworkScanCallback(0), TELEPHONY_ERR_SUCCESS);
     auto networkSearchResult = sptr<NetworkSearchResult>::MakeSptr();
-    networkSearchManager->NotifyManualScanStateChanged(0, false, networkSearchResult);
     networkSearchManager->NotifyManualScanStateChanged(0, true, networkSearchResult);
-    networkSearchManager->NotifyManualScanStateChanged(5, true, nullptr);
-
     EXPECT_FALSE(networkSearchManager->GetManualNetworkScanState());
-    EXPECT_EQ(networkSearchManager->ManualNetworkScanState(0, true), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->ManualNetworkScanState(0, false), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->ManualNetworkScanState(5, true), TELEPHONY_ERR_LOCAL_PTR_NULL);
-
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(1, false), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(5, true), TELEPHONY_ERR_LOCAL_PTR_NULL);
     TELEPHONY_EXT_WRAPPER.InitTelephonyExtWrapper();
     EXPECT_FALSE(networkSearchManager->GetManualNetworkScanState());
-    EXPECT_EQ(networkSearchManager->ManualNetworkScanState(0, true), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchManager->ManualNetworkScanState(0, false), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+    networkSearchManager->manualNetworkScan_ = nullptr;
+    EXPECT_EQ(networkSearchManager->GetManualNetworkScanState(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(networkSearchManager->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(networkSearchManager->StopManualNetworkScanCallback(0), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    networkSearchManager->NotifyManualScanStateChanged(0, true, nullptr);
 }
- 
+
+/**
+ * @tc.number   Telephony_NetworkSearchManager_013
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_013, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<MockSimManager>();
+    using ::testing::_;
+    EXPECT_CALL(*simManager, GetSimState(_, _))
+        .WillOnce([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_NOT_PRESENT;
+            return 0;
+        })
+        .WillOnce([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_UNKNOWN;
+            return 0;
+        })
+        .WillRepeatedly([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_READY;
+            return 0;
+        });
+    
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    inner->networkSearchHandler_ = networkSearchHandler;
+    networkSearchManager->AddManagerInner(0, inner);
+    TELEPHONY_EXT_WRAPPER.InitTelephonyExtWrapper();
+    EXPECT_FALSE(networkSearchManager->IsManualSearchNeedFilterInfo());
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+}
+
+/**
+ * @tc.number   Telephony_ManualNetworkScan_001
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_ManualNetworkScan_001, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<SimManager> simManager = nullptr;
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto manualNetworkScan = std::make_shared<ManualNetworkScan>(networkSearchManager);
+    EXPECT_EQ(manualNetworkScan->GetManualNetworkScanState(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StopManualNetworkScanCallback(0), TELEPHONY_ERR_SUCCESS);
+    sptr<NetworkSearchTestCallbackStub> callback(new NetworkSearchTestCallbackStub());
+    EXPECT_EQ(manualNetworkScan->GetManualNetworkScanState(0, callback), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    manualNetworkScan->NotifyManualScanStateChanged(0, true, nullptr);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    inner->networkSearchHandler_ = networkSearchHandler;
+    networkSearchManager->AddManagerInner(0, inner);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_ADD_DEATH_RECIPIENT_FAIL);
+
+    ManualNetworkScan::ManualScanCallbackRecord scanRecord;
+    scanRecord.slotId = 0;
+    scanRecord.callback = nullptr;
+    scanRecord.deathRecipient = nullptr;
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_ADD_DEATH_RECIPIENT_FAIL);
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    auto networkSearchResult = sptr<NetworkSearchResult>::MakeSptr();
+    manualNetworkScan->NotifyManualScanStateChanged(0, false, networkSearchResult);
+    scanRecord.callback = callback;
+    scanRecord.deathRecipient = sptr<IRemoteObject::DeathRecipient>(
+        new ManualNetworkScanCallbackDeathRecipient(manualNetworkScan));
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    manualNetworkScan->NotifyManualScanStateChanged(0, false, networkSearchResult);
+    manualNetworkScan->NotifyManualScanStateChanged(0, true, networkSearchResult);
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    scanRecord.slotId = 1;
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    manualNetworkScan->NotifyManualScanStateChanged(5, true, nullptr);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(5, callback), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_ADD_DEATH_RECIPIENT_FAIL);
+    manualNetworkScan = std::make_shared<ManualNetworkScan>(std::weak_ptr<NetworkSearchManager>());
+    EXPECT_EQ(manualNetworkScan->GetManualNetworkScanState(0, callback), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StartManualNetworkScanCallback(0, callback), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(manualNetworkScan->StopManualNetworkScanCallback(0), TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+/**
+ * @tc.number   Telephony_ManualNetworkScan_002
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_ManualNetworkScan_002, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<SimManager> simManager = nullptr;
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto manualNetworkScan = std::make_shared<ManualNetworkScan>(networkSearchManager);
+
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    sptr<NetworkSearchTestCallbackStub> callback(new NetworkSearchTestCallbackStub());
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(callback), TELEPHONY_ERR_SUCCESS);
+    ManualNetworkScan::ManualScanCallbackRecord scanRecord;
+    scanRecord.slotId = 0;
+    scanRecord.callback = nullptr;
+    scanRecord.deathRecipient = nullptr;
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(callback), TELEPHONY_ERR_SUCCESS);
+    scanRecord.callback = callback;
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(callback), TELEPHONY_ERR_SUCCESS);
+    scanRecord.deathRecipient = sptr<IRemoteObject::DeathRecipient>(
+        new ManualNetworkScanCallbackDeathRecipient(manualNetworkScan));
+        manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(callback), TELEPHONY_ERR_SUCCESS);
+}
+
+/**
+ * @tc.number   Telephony_ManualNetworkScanCallbackDeathRecipient_001
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_ManualNetworkScanCallbackDeathRecipient_001, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<SimManager> simManager = nullptr;
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto manualNetworkScan = std::make_shared<ManualNetworkScan>(networkSearchManager);
+
+    auto deathRecipient = std::make_shared<ManualNetworkScanCallbackDeathRecipient>(manualNetworkScan);
+    wptr<IRemoteObject> emptyRemote;
+    deathRecipient->OnRemoteDied(emptyRemote);
+    sptr<INetworkSearchCallback> callback1 = new INetworkSearchCallbackStub();
+    sptr<IRemoteObject> remoteObj = callback1->AsObject();
+    wptr<IRemoteObject> remote = remoteObj;
+    ManualNetworkScan::ManualScanCallbackRecord scanRecord;
+    scanRecord.slotId = 0;
+    scanRecord.callback = callback1;
+    scanRecord.deathRecipient = nullptr;
+    manualNetworkScan->listManualScanCallbackRecord_.push_back(scanRecord);
+    deathRecipient->OnRemoteDied(remote);
+    sptr<ImsRegInfoCallback> callback2 = new ImsRegInfoCallbackGtest();
+    sptr<IRemoteObject> remoteObj1 = callback2->AsObject();
+    wptr<IRemoteObject> remote1 = remoteObj1;
+    deathRecipient->OnRemoteDied(remote1);
+    deathRecipient = std::make_shared<ManualNetworkScanCallbackDeathRecipient>(std::weak_ptr<ManualNetworkScan>());
+    deathRecipient->OnRemoteDied(remote);
+    EXPECT_EQ(manualNetworkScan->RemoveManualNetworkScanCallback(nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
 /**
  * @tc.number   Telephony_NetworkSearchHandler_001
  * @tc.name     test error branch
@@ -1344,7 +1491,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_003, Function |
     networkSearchHandler->RadioGetNeighboringCellInfo(event);
     networkSearchHandler->RadioGetImeiSv(event);
     EXPECT_EQ(networkSearchHandler->HandleRrcStateChanged(status), TELEPHONY_ERR_LOCAL_PTR_NULL);
-    EXPECT_EQ(networkSearchHandler->RevertLastTechnology(), TELEPHONY_ERR_LOCAL_PTR_NULL);
  
     EXPECT_TRUE(networkSearchHandler->Init());
     event = AppExecFwk::InnerEvent::Get(RadioEvent::DELAY_NOTIFY_STATE_CHANGE);
@@ -1355,7 +1501,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_003, Function |
     networkSearchHandler->RadioGetNeighboringCellInfo(event);
     networkSearchHandler->SetRadioOffWhenSimDeactive();
     EXPECT_EQ(networkSearchHandler->HandleRrcStateChanged(status), TELEPHONY_ERR_SUCCESS);
-    EXPECT_EQ(networkSearchHandler->RevertLastTechnology(), TELEPHONY_ERR_SUCCESS);
     networkSearchHandler->IsPowerOnPrimaryRadioWhenNoSim();
     networkSearchHandler->UpdateOperatorName();
     networkSearchHandler->CheckRegistrationState(networkSearchManager);
@@ -1521,6 +1666,43 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function |
     event = nullptr;
     networkSearchHandler->ManualScanStateChanged(event);
 }
+
+/**
+ * @tc.number   Telephony_NetworkSearchHandler_010
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_010, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<SimManager> simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    
+    auto manualScanResult = std::make_shared<ManualScanResult>();
+    auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+    networkSearchManager->isManualNetworkSearching_ = true;
+    EXPECT_TRUE(networkSearchManager->GetManualNetworkScanState());
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    networkSearchManager->isManualNetworkSearching_ = false;
+    EXPECT_FALSE(networkSearchManager->GetManualNetworkScanState());
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    networkSearchHandler->networkSearchManager_.reset();
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    auto availableNetworkList = std::make_shared<AvailableNetworkList>();
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT, availableNetworkList);
+    networkSearchHandler->ManualGetPlmnListResult(event);
+
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT);
+    networkSearchHandler->ManualGetPlmnListResult(event);
+
+    event = nullptr;
+    networkSearchHandler->ManualGetPlmnListResult(event);
+}
  
 /**
  * @tc.number   Telephony_NetworkRegister_001
@@ -1587,7 +1769,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkRegister_002, Function | Medi
     EXPECT_GT(
         networkRegister->GetTechnologyByNrConfig(RadioTech::RADIO_TECHNOLOGY_LTE), RadioTech::RADIO_TECHNOLOGY_INVALID);
     EXPECT_EQ(networkRegister->NotifyStateChange(), TELEPHONY_ERR_SUCCESS);
-    EXPECT_GE(networkRegister->RevertLastTechnology(), TELEPHONY_ERR_SUCCESS);
     EXPECT_EQ(networkRegister->GetSystemPropertiesConfig(config), TELEPHONY_ERR_SUCCESS);
     int32_t nsaState = 1;
     EXPECT_EQ(networkRegister->UpdateNsaState(nsaState), nsaState);

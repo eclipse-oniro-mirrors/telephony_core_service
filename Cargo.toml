@@ -16,5 +16,6 @@ resolver = "2"
 members = [
     "frameworks/ets/ani/sim",
     "frameworks/ets/ani/esim",
-    "frameworks/ets/ani/radio"
+    "frameworks/ets/ani/radio",
+    "frameworks/ets/ani/vcard"
 ]

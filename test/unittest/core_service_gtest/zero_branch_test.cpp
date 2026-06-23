@@ -177,10 +177,13 @@ HWTEST_F(BranchTest, Telephony_SimFile_001, Function | MediumTest | Level1)
     EXPECT_EQ(simFile->ObtainIsoCountryCode(), "");
     simFile->lengthOfMnc_ = OBTAIN_SPN_GENERAL;
     simFile->CheckMncLengthForAdDone();
+    simFile->CheckMncLengthForImsiDone();
     simFile->lengthOfMnc_ = UNKNOWN_MNC;
     simFile->CheckMncLengthForAdDone();
+    simFile->CheckMncLengthForImsiDone();
     simFile->lengthOfMnc_ = UNINITIALIZED_MNC;
     simFile->CheckMncLengthForAdDone();
+    simFile->CheckMncLengthForImsiDone();
     EXPECT_FALSE(simFile->CphsVoiceMailAvailable());
     EXPECT_FALSE(simFile->ProcessIccReady(event));
     EXPECT_TRUE(simFile->ProcessGetAdDone(event));
@@ -1248,7 +1251,7 @@ HWTEST_F(BranchTest, Telephony_SimManager_003, Function | MediumTest | Level1)
     EXPECT_NE(simManager->GetSimId(0), TELEPHONY_ERR_SUCCESS);
     SimLabel simLabel;
     EXPECT_NE(simManager->InsertEsimData("01234567890123456789", 1, "中国联通"), TELEPHONY_ERR_SUCCESS);
-    EXPECT_NE(simManager->SetSimLabelIndex("01234567890123456789", 0), TELEPHONY_ERR_SUCCESS);
+    EXPECT_NE(simManager->SetSimLabelIndexByIccId("01234567890123456789", 0), TELEPHONY_ERR_SUCCESS);
     EXPECT_NE(simManager->GetSimLabel(0, simLabel), TELEPHONY_ERR_SUCCESS);
     std::vector<IccAccountInfo> iccAccountInfoList;
     EXPECT_GT(simManager->GetActiveSimAccountInfoList(false, iccAccountInfoList), TELEPHONY_ERR_SUCCESS);
@@ -1967,9 +1970,9 @@ HWTEST_F(BranchTest, Telephony_IccFile_001, Function | MediumTest | Level1)
     auto simStateManager = std::make_shared<SimStateManager>(telRilManager);
     std::shared_ptr<IccFile> iccFile = std::make_shared<IsimFile>(simStateManager);
     AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(StateMessage::MSG_ICC_REFRESH, 1);
-    iccFile->ProcessEvent(event);
-    event = nullptr;
-    iccFile->ProcessEvent(event);
+    iccFile->IccFile::ProcessEvent(event);
+    event.reset();
+    iccFile->IccFile::ProcessEvent(event);
     std::shared_ptr<AppExecFwk::EventHandler> handler = nullptr;
     iccFile->RegisterCoreNotify(handler, RadioEvent::RADIO_SIM_RECORDS_LOADED);
     iccFile->RegisterCoreNotify(handler, RadioEvent::RADIO_SIM_RECORDS_LOADED);
@@ -1980,6 +1983,9 @@ HWTEST_F(BranchTest, Telephony_IccFile_001, Function | MediumTest | Level1)
     iccFile->UnRegisterCoreNotify(handler, RadioEvent::RADIO_IMSI_LOADED_READY);
     iccFile->RegisterCoreNotify(handler, RadioEvent::RADIO_OPERATOR_CONFIG_UPDATE);
     iccFile->UnRegisterCoreNotify(handler, RadioEvent::RADIO_OPERATOR_CONFIG_UPDATE);
+    iccFile->RegisterCoreNotify(handler, RadioEvent::RADIO_QUERY_ICCID_DONE);
+    iccFile->UnRegisterCoreNotify(handler, RadioEvent::RADIO_QUERY_ICCID_DONE);
+    iccFile->RegisterCoreNotify(handler, RadioEvent::RADIO_ON);
     std::string plmn = "";
     EXPECT_EQ(iccFile->ObtainEons(plmn, 1, true), "");
     plmn = "123";
@@ -2025,7 +2031,9 @@ HWTEST_F(BranchTest, Telephony_IccFile_002, Function | MediumTest | Level1) {
     EXPECT_EQ(iccId, "2143BA65FT");
     std::string langData = "";
     EXPECT_EQ(iccFile->ObtainValidLanguage(langData), "");
-    langData = "000011286F050400000000010203FF";
+    langData = "123";
+    EXPECT_EQ(iccFile->ObtainValidLanguage(langData), "");
+    langData = "12345678";
     EXPECT_EQ(iccFile->ObtainValidLanguage(langData), "");
 }
 
@@ -2177,6 +2185,8 @@ HWTEST_F(BranchTest, Telephony_MultiSimMonitor_002, Function | MediumTest | Leve
     };
     auto multiSimMonitor = std::make_shared<MultiSimMonitor>(multiSimController, simStateManager, simFileManagerWeak);
     multiSimMonitor->AddExtraManagers(simStateManagerPtr, simFileManagerPtr);
+    multiSimMonitor->isSimAccountLoaded_.resize(2, 1);
+    multiSimMonitor->initDataRemainCount_.resize(2, 1);
     auto simStateHandle = std::make_shared<SimStateHandle>(simStateManagerPtr);
     AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_READY, 0);
     multiSimMonitor->ProcessEvent(event);
@@ -2345,6 +2355,40 @@ HWTEST_F(BranchTest, Telephony_MultiSimMonitor_OnDataShareReady_isUserSwitch, Fu
 }
 
 /**
+ * @tc.number   Telephony_MultiSimMonitor_UpdateAllSimData
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(BranchTest, Telephony_MultiSimMonitor_UpdateAllSimData, Function | MediumTest | Level1)
+{
+    std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    auto simStateManagerPtr = std::make_shared<SimStateManager>(telRilManager);
+    auto telRilManagerWeak = std::weak_ptr<TelRilManager>(telRilManager);
+    auto simFileManagerPtr = std::make_shared<Telephony::SimFileManager>(
+        telRilManagerWeak, std::weak_ptr<Telephony::SimStateManager>(simStateManagerPtr));
+    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = {simStateManagerPtr,
+                                                                                 simStateManagerPtr};
+    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = {simFileManagerPtr, simFileManagerPtr};
+    std::shared_ptr<Telephony::MultiSimController> multiSimController =
+        std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
+    std::vector<std::weak_ptr<Telephony::SimFileManager>> simFileManagerWeak = {
+        std::weak_ptr<Telephony::SimFileManager>(simFileManagerPtr),
+        std::weak_ptr<Telephony::SimFileManager>(simFileManagerPtr)};
+    auto multiSimMonitor = std::make_shared<MultiSimMonitor>(multiSimController, simStateManager, simFileManagerWeak);
+    int32_t userId = 100;
+    multiSimMonitor->ClearUserId();
+    multiSimMonitor->isSimStateChange_ = true;
+    multiSimMonitor->UpdateAllSimData(userId);
+    EXPECT_FALSE(multiSimMonitor->isSimStateChange_);
+    multiSimMonitor->isSimStateChange_ = true;
+    multiSimMonitor->UpdateAllSimData(101);
+    EXPECT_FALSE(multiSimMonitor->isSimStateChange_);
+    multiSimMonitor->isSimStateChange_ = true;
+    multiSimMonitor->UpdateAllSimData(101);
+    EXPECT_TRUE(multiSimMonitor->isSimStateChange_);
+}
+
+/**
  * @tc.number   Telephony_ImsCoreServiceCallbackProxy_001
  * @tc.name     test error branch
  * @tc.desc     Function test
@@ -2503,7 +2547,7 @@ HWTEST_F(BranchTest, Telephony_SimStateHandle_003, Function | MediumTest | Level
     iccState.iccid_ = "123456789012345";
     simStateManager[0]->simStateHandle_->oldSimType_ = ICC_USIM_TYPE;
     simStateManager[0]->simStateHandle_->oldSimStatus_ = ICC_CONTENT_UNKNOWN;
-    simStateManager[0]->simStateHandle_->ProcessIccCardState(iccState, 0);
+    simStateManager[0]->simStateHandle_->ProcessIccCardState(iccState, 0, true);
     EXPECT_EQ(simStateManager[0]->simStateHandle_->externalState_, SimState::SIM_STATE_READY);
 }
 

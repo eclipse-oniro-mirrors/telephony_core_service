@@ -2919,10 +2919,13 @@ bool CoreServiceProxy::IsNrSupported(int32_t slotId)
         TELEPHONY_LOGE("IsNrSupported WriteInterfaceToken is false");
         return false;
     }
+    if (!data.WriteInt32(slotId)) {
+        TELEPHONY_LOGE("IsNrSupported WriteInt32 slotId failed");
+        return false;
+    }
     auto remote = Remote();
-    data.WriteInt32(slotId);
     if (remote == nullptr) {
-        TELEPHONY_LOGE("SimAuthentication Remote is null");
+        TELEPHONY_LOGE("IsNrSupported Remote is null");
         return false;
     }
     int32_t st = remote->SendRequest(static_cast<uint32_t>(CoreServiceInterfaceCode::IS_NR_SUPPORTED), data,
@@ -3535,6 +3538,41 @@ int32_t CoreServiceProxy::StopManualNetworkScanCallback(int32_t slotId)
         remote->SendRequest(uint32_t(CoreServiceInterfaceCode::STOP_MANUAL_NETWORK_SCAN), data, reply, option);
     if (requestResult != ERR_NONE) {
         TELEPHONY_LOGE("StopManualNetworkScanCallback failed, error code is %{public}d", requestResult);
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return reply.ReadInt32();
+}
+
+int32_t CoreServiceProxy::SetSimLabelIndex(
+    int32_t simId, int32_t simLabelIndex, const sptr<IRawParcelCallback> &callback)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("SetSimLabelIndex WriteInterfaceToken is false");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    if (!data.WriteInt32(simId)) {
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    if (!data.WriteInt32(simLabelIndex)) {
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    if (callback == nullptr) {
+        TELEPHONY_LOGE("IRawParcelCallback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    data.WriteRemoteObject(callback->AsObject().GetRefPtr());
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("SetSimLabelIndex Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(static_cast<uint32_t>(CoreServiceInterfaceCode::SET_SIM_LABEL_INDEX),
+        data, reply, option);
+    if (error != ERR_NONE) {
+        TELEPHONY_LOGE("SetSimLabelIndex failed, error code is %{public}d", error);
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
     return reply.ReadInt32();

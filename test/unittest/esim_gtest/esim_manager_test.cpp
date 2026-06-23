@@ -19,8 +19,9 @@
 
 #include "esim_manager.h"
 #include "string_ex.h"
-#include "tel_ril_manager.h"
-
+#include "mock_esim_manager.h"
+#include "core_manager_inner.h"
+#include "esim_file.h"
 namespace OHOS {
 namespace Telephony {
 using namespace testing::ext;
@@ -285,6 +286,11 @@ HWTEST_F(EsimManagerTest, IsSupported_001, Function | MediumTest | Level1)
 
     slotId = 0;
     ret = esimManager->IsSupported(slotId);
+    std::shared_ptr<MockEsimManager> mockesimManager = std::make_shared<MockEsimManager>();
+    CoreManagerInner mInner;
+    mInner.esimManager_ = mockesimManager;
+    EXPECT_CALL(*mockesimManager, IsSupported(testing::_)).WillRepeatedly(testing::Return(false));
+    esimManager->esimFiles_[1] = nullptr;
     EXPECT_EQ(ret, false);
 }
 

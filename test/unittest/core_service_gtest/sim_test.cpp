@@ -485,7 +485,7 @@ HWTEST_F(SimTest, Telephony_Sim_getShowName_0100, Function | MediumTest | Level3
         std::u16string showName;
         CoreServiceClient::GetInstance().GetShowName(SimTest::slotId_, showName);
         std::string result = Str16ToStr8(showName);
-        EXPECT_STREQ(result.c_str(), "SimNameZhang");
+        EXPECT_STRNE(result.c_str(), "");
     }
 }
 
@@ -503,7 +503,7 @@ HWTEST_F(SimTest, Telephony_Sim_getShowName_0200, Function | MediumTest | Level3
         std::u16string showName;
         CoreServiceClient::GetInstance().GetShowName(SimTest::slotId1_, showName);
         std::string result = Str16ToStr8(showName);
-        EXPECT_STRNE(result.c_str(), "");
+        EXPECT_STREQ(result.c_str(), "SimNameZhang");
     }
 }
 
@@ -1375,7 +1375,7 @@ HWTEST_F(SimTest, Telephony_Sim_SendCallSetupRequestResult_0200, Function | Medi
             EXPECT_TRUE(true);
         } else {
             int32_t result = helper.GetIntResult();
-            EXPECT_EQ(result, 0);
+            EXPECT_EQ(result, TELEPHONY_ERR_SUCCESS);
         }
     }
 }
@@ -1444,7 +1444,7 @@ HWTEST_F(SimTest, Telephony_Sim_GetSimLabel_0100, Function | MediumTest | Level3
     SimLabel simLabel;
     int64_t timeoutMs = 0;
     int32_t result = CoreServiceClient::GetInstance().GetSimLabel(slotId, simLabel, timeoutMs);
-    EXPECT_NE(result, TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(result, TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL);
 }
 
 /**

@@ -510,6 +510,13 @@ HWTEST_F(SimRilBranchTest, Telephony_IccDiallingNumbersHandler_001, Function | M
     std::u16string name = u"电话联系人";
     int seqLength;
     auto result = diallingNumberHandler->CreateNameSequence(name, seqLength);
+
+    std::shared_ptr<DiallingNumbersInfo> telNumber1 = std::make_shared<DiallingNumbersInfo>();
+    auto diallingNumberHandler1 = std::make_shared<IccDiallingNumbersHandler>(iccFileController);
+    std::string Data1 = "12345789123456789";
+    diallingNumberHandler1->FetchDiallingNumberContent(telNumber1, Data1, nullptr);
+    std::string Data2 = "123456";
+    diallingNumberHandler1->FetchDiallingNumberContent(telNumber1, Data2, nullptr);
     EXPECT_NE(result, nullptr);
 }
 
@@ -1060,13 +1067,13 @@ HWTEST_F(SimRilBranchTest, Telephony_MccPool_001, Function | MediumTest | Level1
 
     auto mccAccess = MccPool::AccessToMcc(MCC_BJ);
     EXPECT_EQ(mccAccess->iso_, "bj");
-    std::shared_ptr<MccAccess> mccAccessA = std::make_shared<MccAccess>(MCC_MK, "", 0);
-    std::shared_ptr<MccAccess> mccAccessB = std::make_shared<MccAccess>(MCC_CN_A, "", 0);
-    std::shared_ptr<MccAccess> mccAccessC = std::make_shared<MccAccess>(MCC_CD, "", 0);
-    std::shared_ptr<MccAccess> mccAccessD = nullptr;
-    ASSERT_TRUE(MccPool::MccCompare(mccAccessA, mccAccessB));
-    ASSERT_FALSE(MccPool::MccCompare(mccAccessC, mccAccessB));
-    ASSERT_FALSE(MccPool::MccCompare(mccAccessA, mccAccessD));
+    MccPool::MccAccessData dataA(MCC_MK, "mk", 0);
+    MccPool::MccAccessData dataB(MCC_CN_A, "cn", 0);
+    MccPool::MccAccessData dataC(MCC_CD, "cd", 0);
+    MccPool::MccAccessData defaultData(0, "", 0);
+    ASSERT_TRUE(MccPool::CompareMcc(dataA, dataB));
+    ASSERT_FALSE(MccPool::CompareMcc(dataC, dataB));
+    ASSERT_FALSE(MccPool::CompareMcc(dataA, defaultData));
 }
 
 HWTEST_F(SimRilBranchTest, Telephony_IsChineseString001, Function | MediumTest | Level1)
@@ -1948,10 +1955,10 @@ HWTEST_F(SimRilBranchTest, Telephony_SimStateHandle_008, Function | MediumTest |
     simStateHandle->oldSimStatus_ = ICC_CONTENT_UNKNOWN;
     simStateHandle->iccid_ = "";
     simStateHandle->needReupdate_ = true;
-    simStateHandle->ProcessIccCardState(ar, slotId);
+    simStateHandle->ProcessIccCardState(ar, slotId, true);
  
     simStateHandle->needReupdate_ = false;
-    simStateHandle->ProcessIccCardState(ar, slotId);
+    simStateHandle->ProcessIccCardState(ar, slotId, true);
     EXPECT_EQ(simStateHandle->observerHandler_, nullptr);
 }
 

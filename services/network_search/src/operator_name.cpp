@@ -37,6 +37,8 @@ const int32_t PNN_CUST_STRING_SIZE = 2;
 const int32_t OPL_CUST_STRING_SIZE = 4;
 constexpr const char *CFG_DISPLAY_RULE_USE_ROAMING_FROM_NETWORK_STATE_BOOL =
     "persist.radio.cfg.display_rule_use_roaming_from_network_state";
+constexpr const char *TTS_SPEC_PLMN = "46004496";
+constexpr const char *TTS_SPEC_OPNAME = "中国电信";
 } // namespace
 
 OperatorName::OperatorName(
@@ -66,9 +68,7 @@ void OperatorName::OnOperatorConfigChanged(int32_t slotId, int32_t state)
             TELEPHONY_LOGE("networkSearchManager is nullptr slotId:%{public}d", slotId_);
             return;
         }
-        if (networkSearchManager->CheckIsNeedNotify(slotId_)) {
-            networkSearchManager->ProcessNotifyStateChangeEvent(slotId_);
-        }
+        networkSearchManager->StartRadioOnState(slotId_);
     }
 }
 
@@ -209,17 +209,11 @@ void OperatorName::UpdatePlmn(RegServiceState regStatus, sptr<NetworkState> &net
             case RegServiceState::REG_STATE_NO_SERVICE:
             case RegServiceState::REG_STATE_EMERGENCY_ONLY:
             case RegServiceState::REG_STATE_SEARCH:
-                if (networkState->IsEmergency()) {
-                    ResourceUtils::Get().GetStringValueByName(ResourceUtils::EMERGENCY_CALLS_ONLY, params.plmn);
-                } else {
-                    ResourceUtils::Get().GetStringValueByName(ResourceUtils::OUT_OF_SERIVCE, params.plmn);
-                }
                 params.showPlmn = true;
                 break;
             case RegServiceState::REG_STATE_UNKNOWN:
             case RegServiceState::REG_STATE_POWER_OFF:
             default:
-                ResourceUtils::Get().GetStringValueByName(ResourceUtils::OUT_OF_SERIVCE, params.plmn);
                 params.showPlmn = true;
                 break;
         }
@@ -249,6 +243,14 @@ void OperatorName::UpdateSpn(RegServiceState regStatus, sptr<NetworkState> &netw
         params.spn = "";
         params.showSpn = false;
     }
+}
+
+bool OperatorName::IsTtsSpecOpName()
+{
+    std::u16string imsi;
+    CoreManagerInner::GetInstance().GetIMSI(slotId_, imsi);
+    std::string::size_type pos = Str16ToStr8(imsi).find(TTS_SPEC_PLMN);
+    return pos == 0;
 }
 
 void OperatorName::NotifyGsmSpnChanged(
@@ -292,7 +294,7 @@ void OperatorName::NotifyGsmSpnChanged(
         bool isSatelliteOn = CoreManagerInner::GetInstance().IsSatelliteEnabled();
         if (isSatelliteOn && !domesticSpn.empty()) {
             params.showSpn = false;
-            params.plmn = domesticSpn;
+            params.plmn = IsTtsSpecOpName() ? TTS_SPEC_OPNAME : domesticSpn;
             std::string emptyDomesticSpn = "";
             PublishEvent(params, regStatus, emptyDomesticSpn);
         } else {

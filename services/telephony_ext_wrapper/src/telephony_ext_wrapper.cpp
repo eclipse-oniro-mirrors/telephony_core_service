@@ -53,6 +53,7 @@ void TelephonyExtWrapper::InitTelephonyExtWrapper()
         return;
     }
     InitTelephonyExtWrapperForSim();
+    InitTelephonyExtWrapperForSim1();
     InitTelephonyExtWrapperForNetWork();
     InitTelephonyExtWrapperForVoiceMail();
     InitTelephonyExtWrapperForCust();
@@ -141,11 +142,6 @@ void TelephonyExtWrapper::InitTelephonyExtWrapperForNetWork1()
 
     processCellScanNetwork_ = (ProcessCellScanNetwork)dlsym(telephonyExtWrapperHandle_, "ProcessCellScanNetwork");
     if (processCellScanNetwork_ == nullptr) {
-        TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
-    }
-    getManualNetworkSearchState_ = (GetManualNetworkSearchState)dlsym(telephonyExtWrapperHandle_,
-        "GetManualNetworkSearchState");
-    if (getManualNetworkSearchState_ == nullptr) {
         TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
     registryCoreNotify_ = (RegistryCoreNotify)dlsym(telephonyExtWrapperHandle_, "RegistryCoreNotify");
@@ -277,10 +273,24 @@ void TelephonyExtWrapper::InitTelephonyExtWrapperForSim()
         reinterpret_cast<SendSimChgTypeInfoFunc>(dlsym(telephonyExtWrapperHandle_, "SendSimChgTypeInfo"));
     reportEventToChr_ =
         reinterpret_cast<ReportEventToChrFunc>(dlsym(telephonyExtWrapperHandle_, "ReportEventToChr"));
+    getRealSimCountExt_ =
+        reinterpret_cast<GetRealSimCountExtFunc>(dlsym(telephonyExtWrapperHandle_, "GetRealSimCountExt"));
     bool hasFuncNull = (createIccFileExt_ == nullptr || getRoamingBrokerNumeric_ == nullptr || initBip_ == nullptr ||
         getRoamingBrokerImsi_ == nullptr || sendEvent_ == nullptr ||
         updateHotPlugCardState_ == nullptr || cacheAssetPinForUpgrade_ == nullptr ||
-        getStkBundleNameFunc_ == nullptr || sendSimChgTypeInfo_ == nullptr || reportEventToChr_ == nullptr);
+        getStkBundleNameFunc_ == nullptr || sendSimChgTypeInfo_ == nullptr || reportEventToChr_ == nullptr ||
+        getRealSimCountExt_ == nullptr);
+    if (hasFuncNull) {
+        TELEPHONY_LOGE("[SIM]telephony ext wrapper symbol failed, error: %{public}s", dlerror());
+    }
+    getResetActiveFlag_ = (GetResetActiveFlagFunc)dlsym(telephonyExtWrapperHandle_, "GetResetActiveFlag");
+}
+
+void TelephonyExtWrapper::InitTelephonyExtWrapperForSim1()
+{
+    TELEPHONY_LOGI("[SIM] telephony ext wrapper init begin");
+    setActiveSim_ = (SetActiveSim)dlsym(telephonyExtWrapperHandle_, "SetActiveSim");
+    bool hasFuncNull = setActiveSim_ == nullptr;
     if (hasFuncNull) {
         TELEPHONY_LOGE("[SIM]telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
@@ -366,14 +376,6 @@ void TelephonyExtWrapper::ProcessCellScanNetworkFunc(int32_t slotId, bool isStar
     }
 }
 
-bool TelephonyExtWrapper::GetManualNetworkSearchStateFunc()
-{
-    if (getManualNetworkSearchState_ != nullptr) {
-        return getManualNetworkSearchState_();
-    }
-    return false;
-}
-
 void TelephonyExtWrapper::RegistryCoreNotifyFunc(int32_t slotId,
     const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
@@ -388,6 +390,29 @@ void TelephonyExtWrapper::UnRegistryCoreNotifyFunc(int32_t slotId,
     if (unRegistryCoreNotify_ != nullptr) {
         unRegistryCoreNotify_(slotId, handler, what);
     }
+}
+
+void TelephonyExtWrapper::SetActiveSimFunc(int32_t slotId, int32_t enable)
+{
+    if (setActiveSim_ != nullptr) {
+        setActiveSim_(slotId, enable);
+    }
+}
+
+int32_t TelephonyExtWrapper::GetRealSimCountExt(int32_t realSlotCount)
+{
+    if (getRealSimCountExt_ != nullptr) {
+        return getRealSimCountExt_(realSlotCount);
+    }
+    return realSlotCount;
+}
+
+bool TelephonyExtWrapper::GetResetActiveFlag(int32_t slotId, bool &isActive)
+{
+    if (getResetActiveFlag_ != nullptr) {
+        return getResetActiveFlag_(slotId, isActive);
+    }
+    return false;
 }
 } // namespace Telephony
 } // namespace OHOS

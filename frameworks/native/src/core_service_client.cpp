@@ -23,6 +23,9 @@
 #include "telephony_errors.h"
 #include "telephony_log_wrapper.h"
 #include "raw_parcel_callback_stub.h"
+#ifdef API_METRICS_SUPPORT
+#include "histogram_plugin_macros.h"
+#endif
 
 namespace OHOS {
 namespace Telephony {
@@ -1495,6 +1498,9 @@ int32_t CoreServiceClient::UnlockSimLock(int32_t slotId, const PersoLockInfo &lo
 
 int32_t CoreServiceClient::HasOperatorPrivileges(const int32_t slotId, bool &hasOperatorPrivileges, int64_t timeoutMs)
 {
+#ifdef API_METRICS_SUPPORT
+    HISTOGRAM_BOOLEAN("TelephonyKit.APIsim.hasOperatorPrivileges", true);
+#endif
     auto proxy = GetProxy();
     if (proxy == nullptr) {
         TELEPHONY_LOGE("proxy is null!");
@@ -1797,6 +1803,35 @@ int32_t CoreServiceClient::StopManualNetworkScanCallback(int32_t slotId)
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
     return proxy->StopManualNetworkScanCallback(slotId);
+}
+
+int32_t CoreServiceClient::SetSimLabelIndex(int32_t simId, int32_t simLabelIndex, int64_t timeoutMs)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("proxy is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    auto result = std::make_shared<int32_t>(TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL);
+    auto callback =
+        sptr<RawParcelCallbackStub>::MakeSptr([wpRet = std::weak_ptr<int32_t>(result)](MessageParcel &data) {
+            auto spRet = wpRet.lock();
+            if (spRet == nullptr) {
+                return;
+            }
+            *spRet = data.ReadInt32();
+        });
+    int ret = proxy->SetSimLabelIndex(simId, simLabelIndex, callback);
+    if (ret != TELEPHONY_ERR_SUCCESS) {
+        TELEPHONY_LOGE("conect to stub fail with error code: %{public}d", ret);
+        return ret;
+    }
+    ret = callback->WaitForResult(timeoutMs);
+    if (!ret) {
+        TELEPHONY_LOGE("SetSimLabelIndex wait callback timeout");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return *result;
 }
 }  // namespace Telephony
 } // namespace OHOS
