@@ -51,6 +51,8 @@ public:
         int32_t slotId, int32_t switchState, CellularDataErrorCode errorType, const std::string &errorMsg);
     static void WriteAirplaneModeChangeEvent(const int32_t enable);
     static void WriteSetActiveSimFaultEvent(int32_t slotId, SimCardErrorCode errorCode, const std::string &desc);
+    static void WriteEmcRescueStateBehaviorEvent(EmcRescueStateCode state, int32_t data);
+    static void WriteEmcRescueFaultEvent(EmcRescueErrorCode errorType, int32_t errorCode);
     static void WriteMatchSimStatisticEvent(int32_t slotId, const MatchSimInfo &matchSimInfo);
 };
 } // namespace Telephony

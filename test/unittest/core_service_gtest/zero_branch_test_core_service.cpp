@@ -33,6 +33,8 @@
 #include "telephony_log_wrapper.h"
 #include "mock_multi_sim_controller.h"
 #include "mock_i_raw_parcel_callback.h"
+#include "emc_rescue_net_info_callback_stub.h"
+#include "emc_rescue_mode_observer.h"
 #include "mock_sim_rdb_helper.h"
 
 namespace OHOS {
@@ -419,12 +421,62 @@ HWTEST_F(CoreServiceBranchTest, Telephony_CoreService_Stub_003, Function | Mediu
         DelayedSingleton<CoreService>::GetInstance()->GetBasebandVersion(SLOT_ID, version), TELEPHONY_ERR_SUCCESS);
 }
 
+class EmcRescueNetInfoCallbackTest : public EmcRescueNetInfoCallbackStub {
+public:
+    int32_t OnEmcRescueNetInfoChanged(int32_t status, int32_t networkId, int32_t remoteId) override;
+    int32_t OnEmcRescueSignalLevelChanged(int32_t signalLevel) override;
+};
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueNetInfoChanged(int32_t status,
+    int32_t networkId, int32_t remoteId)
+{
+    TELEPHONY_LOGI("status: %{public}d, networkId: %{public}d, remoteId: %{public}d",
+        status, networkId, remoteId);
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueSignalLevelChanged(int32_t signalLevel)
+{
+    TELEPHONY_LOGI("signalLevel: %{public}d", signalLevel);
+    return TELEPHONY_SUCCESS;
+}
+
 /**
  * @tc.number   Telephony_CoreService_Stub_004
  * @tc.name     test normal branch
  * @tc.desc     Function test
  */
 HWTEST_F(CoreServiceBranchTest, Telephony_CoreService_Stub_004, Function | MediumTest | Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    uint32_t code = static_cast<uint32_t>(CoreServiceInterfaceCode::REG_EMC_RESCUE_CALLBACK);
+    data.WriteInterfaceToken(CoreServiceStub::GetDescriptor());
+    data.WriteInt32(SLOT_ID);
+    data.WriteRemoteObject(nullptr);
+    DelayedSingleton<CoreService>::GetInstance()->OnRemoteRequest(code, data, reply, option);
+
+    MessageParcel data1;
+    MessageParcel reply1;
+    MessageOption option1;
+    sptr<EmcRescueNetInfoCallback> netCallback = new EmcRescueNetInfoCallbackTest;
+    data1.WriteInterfaceToken(CoreServiceStub::GetDescriptor());
+    data1.WriteInt32(SLOT_ID);
+    data1.WriteRemoteObject(netCallback->AsObject().GetRefPtr());
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    DelayedSingleton<CoreService>::GetInstance()->OnRemoteRequest(code, data1, reply1, option1);
+    std::string version;
+    EXPECT_GE(DelayedSingleton<CoreService>::GetInstance()->GetBasebandVersion(SLOT_ID, version), TELEPHONY_ERR_SUCCESS);
+}
+
+/**
+ * @tc.number   Telephony_CoreService_Stub_005
+ * @tc.name     test normal branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(CoreServiceBranchTest, Telephony_CoreService_Stub_005, Function | MediumTest | Level1)
 {
     SecurityToken token;
     int32_t slotId = SLOT_ID;
@@ -543,6 +595,8 @@ HWTEST_F(CoreServiceBranchTest, Telephony_CoreService_HiSysEvent_001, Function |
     coreServiceHiSysEvent->WriteDataActivateFaultEvent(
         slotId, argInt, CellularDataErrorCode::DATA_ERROR_PS_NOT_ATTACH, argStr);
     coreServiceHiSysEvent->WriteAirplaneModeChangeEvent(argInt);
+    coreServiceHiSysEvent->WriteEmcRescueStateBehaviorEvent(EmcRescueStateCode::EMC_RESCUE_EXIT, argInt);
+    coreServiceHiSysEvent->WriteEmcRescueFaultEvent(EmcRescueErrorCode::EMC_RESCUE_APP_CRASH_ERROR, argInt);
     ASSERT_NE(argStr, "Event");
 }
 

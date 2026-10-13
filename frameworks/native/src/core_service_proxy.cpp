@@ -3053,6 +3053,62 @@ int32_t CoreServiceProxy::UnregisterImsRegInfoCallback(int32_t slotId, ImsServic
     return reply.ReadInt32();
 }
 
+int32_t CoreServiceProxy::RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback)
+{
+    if (callback == nullptr) {
+        TELEPHONY_LOGE("callback is nullptr!");
+        return TELEPHONY_ERR_ARGUMENT_NULL;
+    }
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("WriteInterfaceToken is false");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    data.WriteInt32(type);
+    if (!data.WriteRemoteObject(callback->AsObject().GetRefPtr())) {
+        TELEPHONY_LOGE("write remote object failed!");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    sptr<OHOS::IRemoteObject> remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("remote is nullptr!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::REG_EMC_RESCUE_CALLBACK), data, reply, option);
+    if (error != TELEPHONY_SUCCESS) {
+        TELEPHONY_LOGE("error! errCode:%{public}d", error);
+        return error;
+    }
+    return reply.ReadInt32();
+}
+
+int32_t CoreServiceProxy::UnRegisterEmcRescueNetInfoCallback(int32_t type)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("WriteInterfaceToken is false");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    data.WriteInt32(type);
+    sptr<OHOS::IRemoteObject> remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("remote is nullptr!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::UN_REG_EMC_RESCUE_CALLBACK), data, reply, option);
+    if (error != TELEPHONY_SUCCESS) {
+        TELEPHONY_LOGE("error! errCode:%{public}d", error);
+        return error;
+    }
+    return reply.ReadInt32();
+}
+
 int32_t CoreServiceProxy::SerializeImsRegInfoData(int32_t slotId, ImsServiceType imsSrvType, MessageParcel &data)
 {
     if (!IsValidSlotId(slotId)) {
@@ -3379,6 +3435,52 @@ int32_t CoreServiceProxy::GetSimLabel(int32_t slotId, SimLabel &simLabel, const 
         simLabel.index = reply.ReadInt32();
     }
     return result;
+}
+
+int32_t CoreServiceProxy::StartEmcRescueService(int64_t ueId)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("StartEmcRescueService WriteInterfaceToken is false");
+        return ERROR;
+    }
+    data.WriteInt64(ueId);
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("StartEmcRescueService Remote is null");
+        return ERROR;
+    }
+    int32_t st = remote->SendRequest(uint32_t(CoreServiceInterfaceCode::START_EMC_RESCUE), data, reply, option);
+    if (st != ERR_NONE) {
+        TELEPHONY_LOGE("StartEmcRescueService failed, error code is %{public}d", st);
+        return ERROR;
+    }
+    return reply.ReadInt32();
+}
+
+int32_t CoreServiceProxy::StopEmcRescueService(int64_t ueId)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("StopEmcRescueService WriteInterfaceToken is false");
+        return ERROR;
+    }
+    data.WriteInt64(ueId);
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("StopEmcRescueService Remote is null");
+        return ERROR;
+    }
+    int32_t st = remote->SendRequest(uint32_t(CoreServiceInterfaceCode::STOP_EMC_RESCUE), data, reply, option);
+    if (st != ERR_NONE) {
+        TELEPHONY_LOGE("StopEmcRescueService failed, error code is %{public}d", st);
+        return ERROR;
+    }
+    return reply.ReadInt32();
 }
 
 bool CoreServiceProxy::WriteEsimApduData(MessageParcel &data, const EsimApduData &apduData)

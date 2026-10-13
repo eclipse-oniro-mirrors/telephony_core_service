@@ -163,6 +163,12 @@ int32_t TelRilSms::UpdateCdmaSimMessage(
     return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UpdateCdmaSimMessage, smsMessageIOInfo);
 }
 
+int32_t TelRilSms::SendEmcRescueMessage(int32_t remotedId, std::string &message,
+    const AppExecFwk::InnerEvent::Pointer &result)
+{
+    return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_5::IRil::SendEmcRescueMessage, remotedId, message);
+}
+
 uint8_t TelRilSms::ConvertHexCharToInt(uint8_t ch)
 {
     if ((ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
@@ -227,6 +233,14 @@ int32_t TelRilSms::CBConfigNotify(const HDI::Ril::V1_1::CBConfigReportInfo &iCel
     BuildCBConfigReportInfo(cellBroadConfigReportInfo, iCellBroadConfigReportInfo);
     return Notify<CBConfigReportInfo>(
         TELEPHONY_LOG_FUNC_NAME, cellBroadConfigReportInfo, RadioEvent::RADIO_CELL_BROADCAST);
+}
+
+int32_t TelRilSms::NewEmcRescueMessageNotify(const HDI::Ril::V1_5::EmcRescueMessage emcRescueMessage)
+{
+    std::shared_ptr<EmcRescueMessage> msgInfo = std::make_shared<EmcRescueMessage>();
+    msgInfo->remoteId = emcRescueMessage.remoteId;
+    msgInfo->message = emcRescueMessage.message;
+    return Notify(TELEPHONY_LOG_FUNC_NAME, msgInfo, RadioEvent::RADIO_EMC_RESCUE_MSG_REPORT);
 }
 
 int32_t TelRilSms::SendGsmSmsResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,

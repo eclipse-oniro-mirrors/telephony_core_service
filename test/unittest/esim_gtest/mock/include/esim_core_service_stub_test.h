@@ -565,6 +565,27 @@ public:
         return 0;
     }
 
+    int32_t StartEmcRescueService(int64_t ueId) override
+    {
+        return 0;
+    }
+
+    int32_t StopEmcRescueService(int64_t ueId) override
+    {
+        return 0;
+    }
+
+    int32_t RegisterEmcRescueNetInfoCallback(int32_t type,
+        const sptr<EmcRescueNetInfoCallback> &callback) override
+    {
+        return 0;
+    }
+
+    int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type) override
+    {
+        return 0;
+    }
+
     int32_t GetRealSimCount() override
     {
         return 0;

@@ -274,7 +274,14 @@ const std::map<RadioEvent, RilFunc_Int_Event> EventSender::mapFunctionsInt_ = {
         [](ITelRilManager *rilManager, int32_t slotId, int32_t mode, const AppExecFwk::InnerEvent::Pointer &response) {
             return rilManager->SetNrOptionMode(slotId, mode, response);
         } },
-
+    { RadioEvent::RADIO_ENABLE_HID2D,
+        [](ITelRilManager *rilManager, int32_t slotId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response) {
+            return rilManager->EnableEmcRescue(slotId, state, response);
+        } },
+    { RadioEvent::RADIO_SEARCH_HID2D_NET,
+        [](ITelRilManager *rilManager, int32_t slotId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response) {
+            return rilManager->EnableEmcRescueNetworkSearch(slotId, state, response);
+        } },
 };
 
 const std::map<RadioEvent, RilFunc_Int_Int_Event> EventSender::mapFunctionsIntInt_ = {
@@ -282,6 +289,19 @@ const std::map<RadioEvent, RilFunc_Int_Int_Event> EventSender::mapFunctionsIntIn
         [](ITelRilManager *rilManager, int32_t slotId, int32_t fun, int32_t rst,
             const AppExecFwk::InnerEvent::Pointer &response) {
             return rilManager->SetRadioState(slotId, fun, rst, response);
+        } },
+    { RadioEvent::RADIO_CONFIG_HID2D_RSRP_REPORT,
+        [](ITelRilManager *rilManager, int32_t slotId, int32_t fun, int32_t rst,
+            const AppExecFwk::InnerEvent::Pointer &response) {
+            return rilManager->ConfigEmcRescueRsrpReport(slotId, fun, rst, response);
+        } },
+};
+
+const std::map<RadioEvent, RilFunc_Int_Long_Event> EventSender::mapFunctionsIntLong_ = {
+    { RadioEvent::RADIO_START_HID2D_SERVICE,
+        [](ITelRilManager *rilManager, int32_t slotId, int32_t fun, int64_t rst,
+            const AppExecFwk::InnerEvent::Pointer &response) {
+            return rilManager->StartEmcRescueService(slotId, rst, fun, response);
         } },
 };
 
@@ -385,6 +405,15 @@ bool EventSender::SendBase(int32_t slotId, RadioEvent radioEvent, int32_t param)
     return Send<EventGetMode::GET_EVENT_BY_PARAM, RilFunc_Int_Event, int32_t>(parameters, param);
 }
 
+bool EventSender::SendBase(int32_t slotId, RadioEvent radioEvent, int32_t firstParam, int64_t secondParam)
+{
+    auto fun = GetFunctionOfEvent<RilFunc_Int_Long_Event>(mapFunctionsIntLong_, radioEvent);
+    std::tuple<int32_t, RadioEvent, int32_t, const sptr<INetworkSearchCallback> *, RilFunc_Int_Long_Event> parameters(
+        slotId, radioEvent, firstParam, nullptr, fun);
+    return Send<EventGetMode::GET_EVENT_BY_PARAM, RilFunc_Int_Long_Event, int32_t, int64_t>(
+        parameters, firstParam, secondParam);
+}
+
 bool EventSender::SendBase(int32_t slotId, RadioEvent radioEvent, int32_t firstParam, int32_t secondParam)
 {
     auto fun = GetFunctionOfEvent<RilFunc_Int_Int_Event>(mapFunctionsIntInt_, radioEvent);
@@ -436,6 +465,16 @@ bool EventSender::SendCallback(int32_t slotId, RadioEvent radioEvent, const sptr
     std::tuple<int32_t, RadioEvent, int32_t, const sptr<INetworkSearchCallback> *, RilFunc_Int_Int_Event> parameters(
         slotId, radioEvent, firstParam, callback, fun);
     return Send<EventGetMode::GET_EVENT_BY_INDEX, RilFunc_Int_Int_Event, int32_t, int32_t>(
+        parameters, firstParam, secondParam);
+}
+
+bool EventSender::SendCallback(int32_t slotId, RadioEvent radioEvent, const sptr<INetworkSearchCallback> *callback,
+    int32_t firstParam, int64_t secondParam)
+{
+    auto fun = GetFunctionOfEvent<RilFunc_Int_Long_Event>(mapFunctionsIntLong_, radioEvent);
+    std::tuple<int32_t, RadioEvent, int32_t, const sptr<INetworkSearchCallback> *, RilFunc_Int_Long_Event> parameters(
+        slotId, radioEvent, firstParam, callback, fun);
+    return Send<EventGetMode::GET_EVENT_BY_INDEX, RilFunc_Int_Long_Event, int32_t, int64_t>(
         parameters, firstParam, secondParam);
 }
 

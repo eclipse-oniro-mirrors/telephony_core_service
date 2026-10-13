@@ -34,6 +34,7 @@
 #include "telephony_errors.h"
 #include "telephony_ext_wrapper.h"
 #include "telephony_log_wrapper.h"
+#include "emc_rescue_mode_control.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -176,6 +177,7 @@ bool NetworkSearchManager::OnInit()
         InitModuleBySlotId(slotId);
     }
     delayTime_ = GetDelayNotifyTime();
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->InitEventSender(telRilManager_, shared_from_this());
     manualNetworkScan_ = std::make_shared<ManualNetworkScan>(shared_from_this());
     TELEPHONY_LOGI("NetworkSearchManager::Init success");
     return true;
@@ -1594,6 +1596,25 @@ int32_t NetworkSearchManager::UnregisterImsRegInfoCallback(
     return TELEPHONY_SUCCESS;
 }
 
+int32_t NetworkSearchManager::RegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type,
+    const sptr<EmcRescueNetInfoCallback> &callback)
+{
+    if (callback == nullptr) {
+        TELEPHONY_LOGE("RegisterEmcRescueNetInfoCallback callback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_NULL;
+    }
+    int ret = DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        RegisterEmcRescueNetInfoCallback(tokenId, type, callback);
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t NetworkSearchManager::UnRegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type)
+{
+    int ret = DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        UnRegisterEmcRescueNetInfoCallback(tokenId, type);
+    return TELEPHONY_SUCCESS;
+}
+
 void NetworkSearchManager::NotifyImsRegInfoChanged(int32_t slotId, ImsServiceType imsSrvType, const ImsRegInfo &info)
 {
     TELEPHONY_LOGI("slotId:%{public}d, imsSrvType:%{public}d, ImsRegState:%{public}d, ImsRegTech:%{public}d",
@@ -1885,6 +1906,58 @@ int32_t NetworkSearchManager::UpdateOperatorName(int32_t slotId)
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     inner->networkSearchHandler_->UpdateOperatorName();
+    return TELEPHONY_ERR_SUCCESS;
+}
+
+int32_t NetworkSearchManager::StartEmcRescueService(int64_t ueId)
+{
+    int ret = DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        StartEmcRescueService(ueId);
+    return ret;
+}
+
+bool NetworkSearchManager::IsInEmcRescueMode()
+{
+    bool ret = DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        IsInEmcRescueMode();
+    return ret;
+}
+
+int32_t NetworkSearchManager::StopEmcRescueService(int64_t ueId)
+{
+    int ret = DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        StopEmcRescueService(ueId);
+    TELEPHONY_LOGI("NetworkSearchManager::StopEmcRescueService ret%{public}d", ret);
+    return ret;
+}
+
+int32_t NetworkSearchManager::ConfigEmcRescueStatusDelay(int32_t slotId, int32_t delayTime, bool isEnable)
+{
+    auto inner = FindManagerInner(slotId);
+    if (inner == nullptr || inner->networkSearchHandler_ == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchManager::ConfigEmcRescueStatusDelay slotId:%{public}d inner is null", slotId);
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    auto delayEvent = AppExecFwk::InnerEvent::Get(RadioEvent::DELAY_ENABLE_EMC_RESCUE, isEnable);
+    inner->networkSearchHandler_->SendEvent(delayEvent, delayTime);
+    return TELEPHONY_ERR_SUCCESS;
+}
+
+int32_t NetworkSearchManager::GetEmcRescueCalls(int32_t slotId)
+{
+    auto inner = FindManagerInner(slotId);
+    if (inner == nullptr || inner->networkSearchHandler_ == nullptr || telRilManager_ == nullptr) {
+        TELEPHONY_LOGE("GetEmcRescueCalls slotId:%{public}d inner is null", slotId);
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    AppExecFwk::InnerEvent::Pointer response = AppExecFwk::InnerEvent::Get(
+        RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS);
+    if (response == nullptr) {
+        TELEPHONY_LOGE("GetEmcRescueCalls response inner is null");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    response->SetOwner(inner->networkSearchHandler_);
+    telRilManager_->GetCallList(slotId, response);
     return TELEPHONY_ERR_SUCCESS;
 }
 

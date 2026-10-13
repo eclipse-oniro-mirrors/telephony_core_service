@@ -290,6 +290,21 @@ struct CdmaSmsInfo {
      */
     int32_t errCode = 0;
 };
+
+/**
+ * @brief Defines the emergency rescue short message information.
+ */
+struct EmcRescueMessage {
+    /**
+     * Tthe remote device's Id ahich send message.
+     */
+    int32_t remoteId = 0;
+
+    /**
+     * message.
+     */
+    std::string message = "";
+};
 } // namespace Telephony
 } // namespace OHOS
 #endif // OHOS_TEL_RIL_SMS_PARCEL_H

@@ -58,11 +58,11 @@ public:
     int32_t Insert(Uri uri, const std::string &key, const std::string &value);
     int32_t Update(Uri uri, const std::string &key, const std::string &value);
     void UpdateDdsState(bool isReady);
+    bool RegisterToDataShare(const Uri &uri, const sptr<AAFwk::IDataAbilityObserver> &dataObserver);
 
 private:
     std::shared_ptr<DataShare::DataShareHelper> CreateDataShareHelper();
     std::shared_ptr<DataShare::DataShareHelper> CreateNonBlockDataShareHelper();
-    bool RegisterToDataShare(const Uri &uri, const sptr<AAFwk::IDataAbilityObserver> &dataObserver);
 
 private:
     const std::string SETTING_KEY = "KEYWORD";

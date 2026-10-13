@@ -28,6 +28,10 @@ namespace OHOS {
 namespace Telephony {
 constexpr int NETWORK_IS_NULL = -1;
 constexpr int32_t INVALID_VALUE = -1;
+constexpr int IN_CELLULAR_MODE = 0;
+constexpr int SLOT_ID_2 = 2;
+constexpr const char *SIM_SLOT_CFG = "persist.ril.sim_slot_cfg";
+constexpr const char *DEFAULT_SIM_CFG = "0,1,2";
 
 CoreManagerInner::CoreManagerInner() {}
 
@@ -3023,6 +3027,48 @@ int32_t CoreManagerInner::SetEsimCaVerifyResult(int32_t slotId, bool verifyResul
 }
 
 /******************** esimManager_ end ************************/
+bool CoreManagerInner::IsInEmcRescueMode()
+{
+    char emcRescueModeStatus[SYSPARA_SIZE] = { IN_CELLULAR_MODE };
+    GetParameter(TEL_EMC_RESCUE_MODE_STATUS, EMC_RESCUE_DEFAULT_VALUE, emcRescueModeStatus, SYSPARA_SIZE);
+    TELEPHONY_LOGI("emcRescueModeStatus is %{public}s", emcRescueModeStatus);
+    int temp = std::atoi(emcRescueModeStatus);
+    return temp == IN_CELLULAR_MODE ? false : true;
+}
+
+int32_t CoreManagerInner::SendEmcRescueMessage(int32_t eventId,
+    int32_t remoteId, std::string &message, const std::shared_ptr<AppExecFwk::EventHandler> &handler)
+{
+    int32_t primarySlot = GetEmcRescueSlot();
+    if (telRilManager_ == nullptr) {
+        TELEPHONY_LOGE("SendEmcRescueMessage telRilManager is null!");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    AppExecFwk::InnerEvent::Pointer response = AppExecFwk::InnerEvent::Get(eventId);
+    if (response == nullptr) {
+        TELEPHONY_LOGE("SendEmcRescueMessage response is null!");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    response->SetOwner(handler);
+    return telRilManager_->SendEmcRescueMessage(primarySlot, remoteId, message, response);
+}
+
+int32_t CoreManagerInner::GetEmcRescueSlot() {
+    std::string simCFG = OHOS::system::GetParameter(SIM_SLOT_CFG, DEFAULT_SIM_CFG);
+    int num = 0;
+    for (char c : simCFG) {
+        if (c == ',') {
+            break;
+        }
+        if (std::isdigit(c)) {
+            num = num * 10 + (c - '0');
+        }
+    }
+    int32_t slot = static_cast<int32_t>(num);
+    slot = (slot > SLOT_ID_2) ? 0 : slot;
+    TELEPHONY_LOGI("GetEmcRescueSlot primarySlot %{public}d", slot);
+    return slot;
+}
 
 bool CoreManagerInner::IsEsim(int32_t slotId)
 {

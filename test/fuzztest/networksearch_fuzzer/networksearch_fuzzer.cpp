@@ -29,10 +29,14 @@
 #include "network_search_handler.h"
 #include "network_search_manager.h"
 #include "network_search_state.h"
+#include "emc_rescue_mode_control.h"
+#include "emc_rescue_mode_observer.h"
 #include "fuzzer/FuzzedDataProvider.h"
 
 using namespace OHOS::Telephony;
 namespace OHOS {
+static const int32_t SLOT_NUM = 2;
+static const int32_t BOOT_NUM = 2;
 static const int32_t INVALID_SLOTID = -1;
 constexpr int32_t SLEEP_TIME_SECONDS = 100000;
 
@@ -51,7 +55,8 @@ void NetworkSearchHandlerInit()
     networkSearchHandler->Init();
     networkSearchHandler->GetDeviceId();
     networkSearchHandler->SubModuleInit();
-    networkSearchHandler->RegisterEvents();
+    networkSearchHandler->RegisterOtherEvents();
+    networkSearchHandler->RegisterRilUnsolEvents();
     networkSearchHandler->InitOperatorName();
     networkSearchHandler->UnregisterEvents();
     networkSearchHandler->UpdateNetworkState();
@@ -225,6 +230,67 @@ void NetworkSearchHandlerGetRegistration(std::shared_ptr<FuzzedDataProvider> pro
     networkSearchHandler->RadioGetNeighboringCellInfo(event);
 }
 
+void EmcRescueModeControlProcess(const uint8_t *data, size_t size)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    std::shared_ptr<Telephony::ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    auto networkSearchManager  = std::make_shared<NetworkSearchManager>(nullptr, nullptr);
+    emcRescueControl->InitEventSender(telRilManager, networkSearchManager);
+    int status = static_cast<int>(*data % BOOL_NUM);
+    emcRescueControl->HandleEmcRescueStatusChanged(status);
+    emcRescueControl->DisableEmcRescueInner();
+    bool isEnable = status == 1;
+    emcRescueControl->ConfigEmcRescueStatusDelay(isEnable);
+    int32_t state = static_cast<int32_t>(*data % BOOL_NUM);
+    emcRescueControl->HandleEmcRescueModeChanged(state);
+    emcRescueControl->StopEmcRescueServiceInner();
+
+    int32_t slotId = static_cast<int32_t>(*data % SLOT_NUM);
+    int32_t temp = static_cast<int32_t>(*data % BOOL_NUM);
+    bool airplaneMode = static_cast<bool>(temp);
+    emcRescueControl->HandleAirplaneModeChange(slotId, airplaneMode);
+    emcRescueControl->EnableEmcRescueMode(status);
+    emcRescueControl->EnableEmcRescueNetworkSearch(status);
+    int64_t ueId = static_cast<int64_t>(slotId);
+    emcRescueControl->StartEmcRescueService(ueId);
+    emcRescueControl->DisableSimAccountStatus();
+    emcRescueControl->RecoverSimAccountStatus();
+    std::string s ="test";
+    emcRescueControl->callingPkg_ = s;
+    emcRescueControl->HandleEmcRescueAppTerminated(s);
+    emcRescueControl->GetCallingPkgName();
+    emcRescueControl->HandleEmcRescueNetStatusUpdate(slotId, slotId);
+    emcRescueControl->HandleEmcRescueNetGroupUpdate(slotId, slotId);
+    emcRescueControl->HandleEmcRescueRsrpUpdate(slotId);
+    emcRescueControl->ReportEmcRescueSignalLevel(slotId);
+    emcRescueControl->ReportEmcRescueNetInfo();
+    EmcRescueNetList netList;
+    EmcRescueNetwork netWork;
+    netWork.networkId = status;
+    netWork.rsrp = status;
+    netList.num = temp;
+    netList.netInfoList.push_back(netWork);
+    emcRescueControl->RegisterEmcRescueNetInfoCallback(slotId, slotId, nullptr);
+    emcRescueControl->PublishSignalDetectedCommonEvent(status);
+    emcRescueControl->ConfigRescueSignalQualityReport(state, state);
+    emcRescueControl->IsInEmcRescueMode();
+    emcRescueControl->UnRegisterEmcRescueNetInfoCallback(state, state);
+}
+
+void EmcRescueModeObserverProcess(const uint8_t *data, size_t size)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeObserver>::GetInstance();
+    emcRescueObserver->emcRescueStatusObserver_ = nullptr;
+    emcRescueObserver->UnRegisterObserver();
+    std::string searchSwitch(reinterpret_cast<const char*>(data), size);
+    emcRescueObserver->QuerySearchSwitch(searchSwitch);
+    emcRescueObserver->appAwareObserver_ = nullptr;
+    emcRescueObserver->UnRegisterAppStateChangeCallback();
+    emcRescueObserver->RegisterAppStateChangeCallback();
+    auto statusObserver = std::make_shared<EmcRescueStatusObserver>();
+    statusObserver->OnChange();
+}
+
 void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size == 0) {
@@ -235,6 +301,8 @@ void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     NetworkSearchHandlerInit();
     NetworkSearchHandlerOnInit(provider);
     NetworkSearchHandlerEvents(provider);
+    EmcRescueModeControlProcess(data, size);
+    EmcRescueModeObserverProcess(data, size);
     NetworkSearchHandlerProcesses(provider);
     NetworkSearchHandlerGetRegistration(provider);
     return;

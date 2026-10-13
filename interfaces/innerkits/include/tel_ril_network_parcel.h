@@ -772,6 +772,66 @@ struct NrCellSsbIds {
     /** Neighboring cell ssb info list, mas size is 4 */
     std::vector<NeighboringCellSsbInfo> nbCellSsbList;
 };
+
+/**
+ * @brief Defines the emergency rescue network status information.
+ */
+struct EmcRescueNetStatus {
+    /**
+     * Type of status : 0 = no service ; 1 = service ready;
+     */
+    int32_t status = 0;
+
+    /**
+     * Emergency rescue network id.
+     */
+    int32_t networkId = 0;
+};
+
+/**
+ * @brief Defines the emergency rescue network group information.
+ */
+struct EmcRescueNetGroup {
+    /**
+     * The manager UE id.
+     */
+    int32_t remoteId = 0;
+
+    /**
+     * Self id the cur UE.
+     */
+    int32_t localId = 0;
+};
+
+/**
+ * @brief Defines the emergency rescue network information.
+ */
+struct EmcRescueNetwork {
+    /**
+     * Emergency rescue network id.
+     */
+    int networkId = 0;
+
+    /**
+     * Signal strength of the communcation domain.
+     */
+    int rsrp = 0;
+};
+
+/**
+ * @brief Defines the emergency rescue networkS that has been searched.
+ */
+struct EmcRescueNetList {
+    /**
+     * Total number.
+     */
+    int32_t num = 0;
+
+    /**
+     * Emergency rescue network list.
+     */
+    std::vector<EmcRescueNetwork> netInfoList {};
+};
 } // namespace Telephony
 } // namespace OHOS
 #endif // OHOS_TEL_RIL_NETWORK_PARCEL_H

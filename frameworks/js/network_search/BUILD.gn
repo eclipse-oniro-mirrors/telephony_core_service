@@ -46,6 +46,8 @@ ohos_shared_library("radio") {
     "src/set_nr_option_mode_callback.cpp",
     "src/set_preferred_network_callback.cpp",
     "src/set_radio_state_callback.cpp",
+    "src/napi_emc_rescue_callback_manager.cpp",
+    "src/napi_emc_rescue_net_info_callback.cpp",
   ]
 
   configs = [ "$SUBSYSTEM_DIR/core_service/utils:telephony_log_config" ]

@@ -33,6 +33,8 @@ static constexpr const char *SMS_RECEIVE_FAILED_EVENT = "SMS_RECEIVE_FAILED";
 static constexpr const char *DATA_ACTIVATE_FAILED_EVENT = "DATA_ACTIVATE_FAILED";
 static constexpr const char *AIRPLANE_MODE_EVENT = "AIRPLANE_MODE_STATE";
 static constexpr const char *SET_ACTIVESIM_FAILED_EVENT = "SET_ACTIVESIM_FAILED";
+static constexpr const char *EMC_RESCUE_STATE_INFO_EVENT = "EMC_RESCUE_STATE_INFO";
+static constexpr const char *EMC_RESCUE_FAILED_EVENT = "EMC_RESCUE_FAILED";
 static constexpr const char *MATCH_SIM_EVENT = "SIM_MATCH";
 
 // KEY
@@ -54,6 +56,7 @@ static constexpr const char *UPLINK_DATA_KEY = "UPLINK_DATA";
 static constexpr const char *DOWNLINK_DATA_KEY = "DOWNLINK_DATA";
 static constexpr const char *DATASTATE_KEY = "DATASTATE";
 static constexpr const char *SWITCH_KEY = "SWITCH";
+static constexpr const char *ERROR_CODE_KEY = "ERROR_CODE";
 static constexpr const char *SIM_STATE_KEY = "SIM_STATE";
 static constexpr const char *MATCHSIM_FILE_STATE_KEY = "MATCHSIM_FILE_STATE";
 static constexpr const char *MATCHSIM_REASON_KEY = "MATCHSIM_REASON";
@@ -146,6 +149,17 @@ void CoreServiceHiSysEvent::WriteSetActiveSimFaultEvent(
 {
     HiWriteFaultEvent(SET_ACTIVESIM_FAILED_EVENT, MODULE_NAME_KEY, CORE_SERVICE_MODULE, SLOT_ID_KEY, slotId,
         ERROR_TYPE_KEY, static_cast<int32_t>(errorCode), ERROR_MSG_KEY, desc);
+}
+
+void CoreServiceHiSysEvent::WriteEmcRescueStateBehaviorEvent(EmcRescueStateCode state, int32_t data)
+{
+    HiWriteBehaviorEvent(EMC_RESCUE_STATE_INFO_EVENT, STATE_KEY, static_cast<int32_t>(state), DATASTATE_KEY, data);
+}
+
+void CoreServiceHiSysEvent::WriteEmcRescueFaultEvent(EmcRescueErrorCode errorType, int32_t errorCode)
+{
+    HiWriteFaultEvent(EMC_RESCUE_FAILED_EVENT, ERROR_TYPE_KEY, static_cast<int32_t>(errorType),
+        ERROR_CODE_KEY, errorCode);
 }
 
 void CoreServiceHiSysEvent::WriteMatchSimStatisticEvent(int32_t slotId, const MatchSimInfo &matchSimInfo)

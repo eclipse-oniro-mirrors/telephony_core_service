@@ -971,6 +971,38 @@ public:
     int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel, int64_t timeoutMs = DEFAULT_RAW_CALLBACK_TIMEOUT_MS);
 
     /**
+     * @brief start emergencyc rescue service
+     *
+     * @param ueId[in], The device id
+     * @return Returns 0 on success, others on failure.
+     */
+    int32_t StartEmcRescueService(int64_t ueId);
+
+    /**
+     * @brief stop emergencyc rescue service
+     *
+     * @param ueId[in], The device id
+     * @return Returns 0 on success, others on failure.
+     */
+    int32_t StopEmcRescueService(int64_t ueId);
+
+    /**
+     * @brief Register emergencyc rescue information callback
+     *
+     * @param type[in], The rescue type
+     * @return Returns 0 on success, others on failure.
+     */
+    int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback)
+
+    /**
+     * @brief UnRegister emergencyc rescue information callback
+     *
+     * @param type[in], The rescue type
+     * @return Returns 0 on success, others on failure.
+     */
+    int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type);
+
+    /**
      * @brief Provide sending upgrade or card binding data to the ESIM channel.
      *
      * @param slotId[in], sim slot id

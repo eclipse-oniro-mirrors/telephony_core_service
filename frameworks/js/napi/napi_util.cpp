@@ -63,7 +63,8 @@ static constexpr const char *JS_ERROR_TELEPHONY_DIAL_IS_BUSY_STRING =
 static constexpr const char *JS_ERROR_ESIM_SUCCESS_STRING = "Success.";
 static constexpr const char *JS_ERROR_ESIM_SERVICE_ERROR_STRING = "Service connection failed.";
 static constexpr const char *JS_ERROR_ESIM_SYSTEM_ERROR_STRING = "System internal error.";
-
+constexpr int16_t ONLY_ONE_VALUE = 1;
+constexpr int16_t TWO_VALUE_LIMIT = 2;
 static std::unordered_map<int32_t, const char *> errorMap_ = {
     { JsErrorCode::JS_ERROR_TELEPHONY_PERMISSION_DENIED, JS_ERROR_TELEPHONY_PERMISSION_DENIED_STRING },
     { JsErrorCode::JS_ERROR_ILLEGAL_USE_OF_SYSTEM_API, JS_ERROR_ILLEGAL_USE_OF_SYSTEM_API_STRING },
@@ -1068,6 +1069,32 @@ void NapiUtil::ThrowParameterError(napi_env env)
 {
     ThrowError(
         env, JS_ERROR_TELEPHONY_INVALID_INPUT_PARAMETER, GetErrorMessage(JS_ERROR_TELEPHONY_INVALID_INPUT_PARAMETER));
+}
+
+napi_value NapiUtil::CreateErrorMessageWithErrorCode(napi_env env, std::string msg, int32_t errorCode)
+{
+    napi_value message = nullptr;
+    NAPI_CALL(env, napi_create_string_utf8(env, msg.c_str(), msg.length(), &message));
+    napi_value codeValue = nullptr;
+    NAPI_CALL(env, napi_create_int32(env, errorCode, &codeValue));
+    napi_value result = nullptr;
+    NAPI_CALL(env, napi_create_object(env, &result));
+    NAPI_CALL(env, napi_set_named_property(env, result, "code", codeValue));
+    NAPI_CALL(env, napi_set_named_property(env, result, "message", message));
+    return result;
+}
+
+bool NapiUtil::MatchOneNumberParameter(napi_env env, const napi_value parameters[], const size_t parameterCount)
+{
+    TELEPHONY_LOGI("Match parmameter count %{public}zu", parameterCount);
+    switch (parameterCount) {
+        case ONLY_ONE_VALUE:
+            return NapiUtil::Matchparameters(env, parameters, { napi_number });
+        case TWO_VALUE_LIMIT:
+            return NapiUtil::Matchparameters(env, parameters, { napi_number, napi_function });
+        default:
+            return false;
+    }
 }
 } // namespace Telephony
 } // namespace OHOS

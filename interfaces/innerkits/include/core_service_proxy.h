@@ -155,6 +155,10 @@ public:
         const std::string &data, const std::string &path, SimAuthenticationResponse &response) override;
     int32_t GetAllSimAccountInfoList(std::vector<IccAccountInfo> &iccAccountInfoList) override;
     int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel, const sptr<IRawParcelCallback> &callback) override;
+    int32_t StartEmcRescueService(int64_t ueId) override;
+    int32_t StopEmcRescueService(int64_t ueId) override;
+    int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback) override;
+    int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type) override;
     int32_t SendApduData(int32_t slotId, const std::u16string &aid, const EsimApduData &apduData,
         ResponseEsimResult &responseResult) override;
     int32_t GetRealSimCount() override;

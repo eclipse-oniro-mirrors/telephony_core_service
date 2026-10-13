@@ -26,6 +26,8 @@
 #endif // CORE_SERVICE_SATELLITE
 #include "telephony_ext_wrapper.h"
 #include "telephony_log_wrapper.h"
+#include "emc_rescue_mode_observer.h"
+#include "emc_rescue_mode_control.h"
 #include "time_service_client.h"
 
 namespace OHOS {
@@ -36,6 +38,9 @@ std::condition_variable NetworkSearchManager::cv_;
 static const int32_t REQ_INTERVAL = 30;
 const int32_t SATELLITE_STATUS_ON = 1;
 const size_t MCC_LEN = 3;
+constexpr int CELLULAR_SIGNAL_DETECTED = 2;
+constexpr int ENABLE = 1;
+const int32_t EMC_RESCUE_DELAY_BOOT_TIME_MS = 60000;
 constexpr int64_t SECOND_TO_MILLI = 1000;
 const std::string PERMISSION_PUBLISH_SYSTEM_EVENT = "ohos.permission.PUBLISH_SYSTEM_COMMON_EVENT";
 const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandler::memberFuncMap_ = {
@@ -221,6 +226,46 @@ const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandl
             handler->SatelliteStatusChanged(event);
         } }
 #endif // CORE_SERVICE_SATELLITE
+    { RadioEvent::RADIO_EMC_RESCUE_NET_LIST,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueNetListChange(event);
+        } },
+    { RadioEvent::RADIO_EMC_RESCUE_CELL_SIGNAL_DETECTED,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueCellSignalDetected(event);
+        } },
+    { RadioEvent::RADIO_EMC_RESCUE_MODE_STATE_UPDATE,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueModeStateUpdate(event);
+        } },
+    { RadioEvent::RADIO_EMC_RESCUE_NET_GROUP,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueNetGroupUpdate(event);
+        } },
+    { RadioEvent::RADIO_EMC_RESCUE_NET_STATUS,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueNetStatusUpdate(event);
+        } },
+    { RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->EmcRescueRsrpUPdate(event);
+        } },
+    { RadioEvent::DELAY_ENABLE_EMC_RESCUE,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->ConfigEmcRescueStatusDelay(event);
+        } },
+    { RadioEvent::DELAY_ENABLE_HID2D_BOOT,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->DelayEnableEmcRescueBoot(event);
+        } },
+    { RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->GetEmcRescueCallsResponse(event);
+        } },
+    { RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->OnRilAdapterHostDied(event);
+        } }
 };
 
 NetworkSearchHandler::NetworkSearchHandler(const std::weak_ptr<NetworkSearchManager> &networkSearchManager,
@@ -284,8 +329,25 @@ bool NetworkSearchHandler::Init()
         return false;
     }
     signalInfo_->InitSignalBar();
-    RegisterEvents();
+    RegisterNetWorkSearchEvents();
     return true;
+}
+
+void NetworkSearchHandler::RegisterNetWorkSearchEvents()
+{
+    RegisterRilUnsolEvents();
+    RegisterOtherEvents();
+    EmcRescueDelayStart();
+}
+
+void NetworkSearchHandler::EmcRescueDelayStart()
+{
+    if (slotId != 0) {
+        return;
+    }
+    TELEPHONY_LOGI("EmcRescueDelayStart enter");
+    auto delayEvent = AppExecFwk::InnerEvent::Get(RadioEvent::DELAY_ENABLE_HID2D_BOOT);
+    this->SendEvent(delayEvent, EMC_RESCUE_DELAY_BOOT_TIME_MS);
 }
 
 bool NetworkSearchHandler::SubModuleInit()
@@ -333,22 +395,11 @@ void NetworkSearchHandler::SubscribeSystemAbility()
     }
 }
 
-void NetworkSearchHandler::RegisterEvents()
+void NetworkSearchHandler::RegisterRilUnsolEvents()
 {
-    TELEPHONY_LOGD("NetworkSearchHandler::RegisterEvents start slotId:%{public}d", slotId_);
-    // Register SIM
-    {
-        std::shared_ptr<ISimManager> simManager = simManager_.lock();
-        if (simManager != nullptr) {
-            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_SIM_STATE_CHANGE);
-            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_IMSI_LOADED_READY);
-            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_SIM_RECORDS_LOADED);
-        }
-    }
     // unsol RIL
-    {
-        std::shared_ptr<ITelRilManager> telRilManager = telRilManager_.lock();
-        if (telRilManager != nullptr) {
+    std::shared_ptr<ITelRilManager> telRilManager = telRilManager_.lock();
+    if (telRilManager != nullptr) {
             telRilManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_STATE_CHANGED, nullptr);
             telRilManager->RegisterCoreNotify(
                 slotId_, shared_from_this(), RadioEvent::RADIO_SIGNAL_STRENGTH_UPDATE, nullptr);
@@ -365,6 +416,35 @@ void NetworkSearchHandler::RegisterEvents()
                 slotId_, shared_from_this(), RadioEvent::RADIO_RRC_CONNECTION_STATE_UPDATE, nullptr);
             telRilManager->RegisterCoreNotify(
                 slotId_, shared_from_this(), RadioEvent::RADIO_RESIDENT_NETWORK_CHANGE, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_LIST, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_CELL_SIGNAL_DETECTED, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_MODE_STATE_UPDATE, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_GROUP, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_STATUS, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS, nullptr);
+            telRilManager->RegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED, nullptr);               
+    }
+}
+
+void NetworkSearchHandler::RegisterOtherEvents()
+{
+    TELEPHONY_LOGD("NetworkSearchHandler::RegisterEvents start slotId:%{public}d", slotId_);
+    // Register SIM
+    {
+        std::shared_ptr<ISimManager> simManager = simManager_.lock();
+        if (simManager != nullptr) {
+            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_SIM_STATE_CHANGE);
+            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_IMSI_LOADED_READY);
+            simManager->RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_SIM_RECORDS_LOADED);
         }
     }
 #ifdef CORE_SERVICE_SATELLITE
@@ -433,6 +513,16 @@ void NetworkSearchHandler::UnregisterEvents()
             telRilManager->UnRegisterCoreNotify(
                 slotId_, shared_from_this(), RadioEvent::RADIO_RRC_CONNECTION_STATE_UPDATE);
             telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_RESIDENT_NETWORK_CHANGE);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_LIST);
+            telRilManager->UnRegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_CELL_SIGNAL_DETECTED);
+            telRilManager->UnRegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_MODE_STATE_UPDATE);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_STATUS);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_GROUP);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED); 
         }
     }
 #ifdef CORE_SERVICE_SATELLITE
@@ -1560,6 +1650,102 @@ void NetworkSearchHandler::SatelliteStatusChanged(const AppExecFwk::InnerEvent::
 }
 #endif // CORE_SERVICE_SATELLITE
 
+void NetworkSearchHandler::EmcRescueNetListChange(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueNetListChange event is nullptr!");
+        return;
+    }
+    auto networks = event->GetSharedObject<EmcRescueNetList>();
+    if (networks == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueNetListChange is nullptr!");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleReportEmcRescueNetList(*networks);
+}
+
+void NetworkSearchHandler::EmcRescueCellSignalDetected(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueCellSignalDetected event is nullptr!");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        PublishSignalDetectedCommonEvent(CELLULAR_SIGNAL_DETECTED);
+}
+
+void NetworkSearchHandler::EmcRescueModeStateUpdate(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueModeStateUpdate event is nullptr!");
+        return;
+    }
+    auto state = event->GetSharedObject<int32_t>();
+    if (state == nullptr) {
+        TELEPHONY_LOGE("EmcRescueModeStateUpdate state is nullptr!");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleEmcRescueModeChanged(*state);
+}
+
+void NetworkSearchHandler::EmcRescueNetGroupUpdate(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueNetGroupUpdate event is nullptr!");
+        return;
+    }
+    auto netGroup = event->GetSharedObject<EmcRescueNetGroup>();
+    if (netGroup == nullptr) {
+        TELEPHONY_LOGE("EmcRescueNetGroupUpdate state is null");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        HandleEmcRescueNetGroupUpdate(netGroup->remoteId, netGroup->localId);
+}
+
+void NetworkSearchHandler::EmcRescueNetStatusUpdate(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueNetStatusUpdate event is nullptr!");
+        return;
+    }
+    auto netStatus = event->GetSharedObject<EmcRescueNetStatus>();
+    if (netStatus == nullptr) {
+        TELEPHONY_LOGE("EmcRescueNetStatusUpdate state is null");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->
+        HandleEmcRescueNetStatusUpdate(netStatus->status, netStatus->networkId);
+}
+
+void NetworkSearchHandler::EmcRescueRsrpUpdate(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::EmcRescueRsrpUpdate event is nullptr!");
+        return;
+    }
+    auto rsrp = event->GetSharedObject<int32_t>();
+    if (rsrp == nullptr) {
+        TELEPHONY_LOGE("EmcRescueRsrpUpdate state is null");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleEmcRescueRsrpUpdate(*rsrp);
+}
+
+void NetworkSearchHandler::ConfigEmcRescueStatusDelay(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::ConfigEmcRescueStatusDelay event is nullptr!");
+        return;
+    }
+    bool isEnable = event->GetParam();
+    if (isEnable) {
+        DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleEmcRescueStatusChanged(ENABLE);
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->DisableEmcRescueInner();
+}
+
 void NetworkSearchHandler::ManualScanStateChanged(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
@@ -1574,6 +1760,34 @@ void NetworkSearchHandler::ManualScanStateChanged(const AppExecFwk::InnerEvent::
     networkSelection_->ProcessManualScanResult(event);
 }
 
+void NetworkSearchHandler::DelayEnableEmcRescueBoot(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::DelayEnableEmcRescueBoot event is nullptr!");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->RegisterObserver();
+}
+
+void NetworkSearchHandler::GetEmcRescueCallsResponse(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("GetEmcRescueCallsResponse event is nullptr!");
+        return;
+    }
+    auto callInfoList = event->GetSharedObject<CallInfoList>();
+    if (callInfoList == nullptr) {
+        TELEPHONY_LOGE("GetEmcRescueCallsResponse error");
+        return;
+    }
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleAppDiedhasEmcRescueCall(*callInfoList);
+}
+
+void NetworkSearchHandler::OnRilAdapterHostDied(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleRilAdapterDied(slotId_);
+}
+
 void NetworkSearchHandler::SetCellRequestMinInterval(uint32_t minInterval)
 {
     cellRequestMinInterval_ = minInterval;
@@ -1585,6 +1799,14 @@ int32_t NetworkSearchHandler::IsSatelliteSupported() const
     GetParameter(TEL_SATELLITE_SUPPORTED, SATELLITE_DEFAULT_VALUE, satelliteSupported, SYSPARA_SIZE);
     TELEPHONY_LOGI("satelliteSupported is %{public}s", satelliteSupported);
     return std::atoi(satelliteSupported);
+}
+
+int32_t NetworkSearchHandler::IsEmcRescueModeActive() const
+{
+    char emcRescueModeStatus[SYSPARA_SIZE] = { 0 };
+    GetParameter(TEL_EMC_RESCUE_MODE_STATUS, EMC_RESCUE_DEFAULT_VALUE, emcRescueModeStatus, SYSPARA_SIZE);
+    TELEPHONY_LOGI("emcRescueModeStatus is %{public}s", emcRescueModeStatus);
+    return std::atoi(emcRescueModeStatus);
 }
 
 bool NetworkSearchHandler::IsSatelliteOn() const
@@ -1659,6 +1881,9 @@ void NetworkSearchHandler::SystemAbilityStatusChangeListener::OnRemoveSystemAbil
 
 bool NetworkSearchHandler::IsPowerOnPrimaryRadioWhenNoSim() const
 {
+    if (IsEmcRescueModeActive() != 0) {
+        return false;
+    }
     TELEPHONY_LOGD("Start to check if power on primary modem's radio when sim slots are empty");
     std::shared_ptr<NetworkSearchManager> nsm = networkSearchManager_.lock();
     if (nsm == nullptr) {

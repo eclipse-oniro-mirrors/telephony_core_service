@@ -18,12 +18,14 @@
 #include <securec.h>
 
 #include "radio_event.h"
+#include "core_service_client.h"
 
 using namespace std;
 using OHOS::IRemoteObject;
 using OHOS::sptr;
 namespace OHOS {
 namespace Telephony {
+
 TelRilNetwork::TelRilNetwork(int32_t slotId, sptr<HDI::Ril::V1_5::IRil> rilInterface,
     std::shared_ptr<ObserverHandler> observerHandler, std::shared_ptr<TelRilHandler> handler)
     : TelRilBase(slotId, rilInterface, observerHandler, handler)
@@ -133,6 +135,28 @@ int32_t TelRilNetwork::GetNrSsbId(const AppExecFwk::InnerEvent::Pointer &respons
     return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_2::IRil::GetNrSsbId);
 }
 
+int32_t TelRilNetwork::EnableEmcRescue(int32_t state, const AppExecFwk::InnerEvent::Pointer &result)
+{
+    return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_5::IRil::EnableEmcRescue, state);
+}
+
+int32_t TelRilNetwork::EnableEmcRescueNetworkSearch(int32_t state, const AppExecFwk::InnerEvent::Pointer &result)
+{
+    return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_5::IRil::EnableEmcRescueNetworkSearch, state);
+}
+
+int32_t TelRilNetwork::StartEmcRescueService(int64_t ueId, int32_t state, const AppExecFwk::InnerEvent::Pointer &result)
+{
+    return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_5::IRil::StartEmcRescueService, ueId, state);
+}
+
+int32_t TelRilNetwork::ConfigEmcRescueRsrpReport(int32_t enable, int32_t chgThresh,
+    const AppExecFwk::InnerEvent::Pointer &result)
+{
+    return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_5::IRil::ConfigEmcRescueRsrpReport,
+        enable, chgThresh);
+}
+
 int32_t TelRilNetwork::SignalStrengthUpdated(const HDI::Ril::V1_1::Rssi &rssi)
 {
     std::shared_ptr<Rssi> signalStrength = std::make_shared<Rssi>();
@@ -210,6 +234,54 @@ int32_t TelRilNetwork::ResidentNetworkUpdated(const std::string &plmn)
     return Notify<std::string>(
         TELEPHONY_LOG_FUNC_NAME, std::make_shared<std::string>(plmn), RadioEvent::RADIO_RESIDENT_NETWORK_CHANGE);
 }
+
+int32_t TelRilNetwork::EmcRescueNetListNotify(const HDI::Ril::V1_5::EmcRescueNetList &emcRescueNetList)
+{
+    std::shared_ptr<EmcRescueNetList> networks = std::make_shared<EmcRescueNetList>();
+    networks->num = emcRescueNetList.num;
+    for (auto netInfo : emcRescueNetList.netInfoList) {
+        EmcRescueNetwork info;
+        info.networkId = netInfo.networkId;
+        info.rsrp = netInfo.rsrp;
+        networks->netInfoList.push_back(info);
+    }
+    return Notify(TELEPHONY_LOG_FUNC_NAME, networks, RadioEvent::RADIO_EMC_RESCUE_NET_LIST);
+}
+
+int32_t TelRilNetwork::EmcRescueRsrpNotify(int32_t rsrp)
+{
+    std::shared_ptr<int32_t> rsrpResult = std::make_shared<int32_t>();
+    *rsrpResult = rsrp;
+    return Notify(TELEPHONY_LOG_FUNC_NAME, rsrpResult, RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP);
+}
+
+int32_t TelRilNetwork::EmcRescueNetStatusNotify(const HDI::Ril::V1_5::EmcRescueNetStatus &emcRescueNetStatus)
+{
+    std::shared_ptr<EmcRescueNetStatus> netStatus = std::make_shared<EmcRescueNetStatus>();
+    netStatus->status = emcRescueNetStatus.status;
+    netStatus->networkId = emcRescueNetStatus.networkId;
+    return Notify(TELEPHONY_LOG_FUNC_NAME, netStatus, RadioEvent::RADIO_EMC_RESCUE_NET_STATUS);
+}
+
+int32_t TelRilNetwork::EmcRescueNetGroupNotify(const HDI::Ril::V1_5::EmcRescueNetGroup emcRescueNetGroup)
+    std::shared_ptr<EmcRescueNetGroup> netGroup = std::make_shared<EmcRescueNetGroup>();
+    netGroup->remoteId = emcRescueNetGroup.remoteId;
+    netGroup->localId = emcRescueNetGroup.localId;
+    return Notify(TELEPHONY_LOG_FUNC_NAME, netGroup, RadioEvent::RADIO_EMC_RESCUE_NET_GROUP);
+}
+
+int32_t TelRilNetwork::EmcRescueStateNotify(int32_t state)
+{
+    std::shared_ptr<int32_t> updateState = std::make_shared<int32_t>();
+    *updateState = state;
+    return Notify(TELEPHONY_LOG_FUNC_NAME, updateState, RadioEvent::RADIO_EMC_RESCUE_MODE_STATE_UPDATE);
+}
+
+int32_t TelRilNetwork::EmcRescueCellularDetectedNotify()
+{
+    return Notify(TELEPHONY_LOG_FUNC_NAME, RadioEvent::RADIO_EMC_RESCUE_CELL_SIGNAL_DETECTED);
+}
+
 
 int32_t TelRilNetwork::GetSignalStrengthResponse(
     const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo, const HDI::Ril::V1_1::Rssi &rssi)
@@ -430,6 +502,26 @@ int32_t TelRilNetwork::GetNrSsbIdResponse(
         nrCellSsbIdsInfo->nbCellSsbList.push_back(neighboringCellSsbInfo);
     }
     return Response<NrCellSsbIds>(TELEPHONY_LOG_FUNC_NAME, responseInfo, nrCellSsbIdsInfo);
+}
+
+int32_t TelRilNetwork::EnableEmcRescueResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
+}
+
+int32_t TelRilNetwork::EnableEmcRescueNetworkSearchResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
+}
+
+int32_t TelRilNetwork::StartEmcRescueServiceResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
+}
+
+int32_t TelRilNetwork::ConfigEmcRescueRsrpReportResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
 }
 
 void TelRilNetwork::BuildSignalStrength(std::shared_ptr<Rssi> signalStrength, const HDI::Ril::V1_1::Rssi &rssi)

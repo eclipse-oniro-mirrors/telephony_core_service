@@ -268,6 +268,7 @@ void TelRilTest::InitSms()
     memberFuncMap_[DiffInterfaceId::TEST_ADD_CDMA_SMS] = &TelRilTest::AddRilCmCdmaSmsTest;
     memberFuncMap_[DiffInterfaceId::TEST_DEL_CDMA_SMS] = &TelRilTest::DelRilCmCdmaSmsTest;
     memberFuncMap_[DiffInterfaceId::TEST_UPDATE_CDMA_SMS] = &TelRilTest::UpdateRilCmCdmaSmsTest;
+    memberFuncMap_[DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE] = &TelRilTest::SendEmcRescueMessageTest;
 }
 
 void TelRilTest::InitNetwork()
@@ -297,6 +298,13 @@ void TelRilTest::InitNetwork()
     memberFuncMap_[DiffInterfaceId::TEST_GET_NR_SSBID_INFO] = &TelRilTest::GetNrSsbIdTest;
     memberFuncMap_[DiffInterfaceId::TEST_GET_NEIGHBORING_CELL_INFO_LIST_TYPE] =
         &TelRilTest::GetNeighboringCellInfoListTest;
+    memberFuncMap_[DiffInterfaceId::TEST_ENABLE_EMC_RESCUE] = &TelRilTest::EnableEmcRescueTest;
+    memberFuncMap_[DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH] =
+        &TelRilTest::EnableEmcRescueNetworkSearchTest;
+    memberFuncMap_[DiffInterfaceId::TEST_START_EMC_RESCUE_SERVICE] =
+        &TelRilTest::StartEmcRescueServiceTest;
+    memberFuncMap_[DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT] =
+        &TelRilTest::ConfigEmcRescueRsrpReportTest;
 }
 
 void TelRilTest::InitModem()
@@ -1422,6 +1430,27 @@ void TelRilTest::UpdateRilCmCdmaSmsTest(int32_t slotId, std::shared_ptr<AppExecF
 }
 
 /**
+ * @brief SendEmcRescueMessage
+ *
+ * @param handler
+ */
+void TelRilTest::SendEmcRescueMessageTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(event, nullptr);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    int32_t remoteId = 0;
+    std::string message = "test";
+    TELEPHONY_LOGI("TelRilTest::SendEmcRescueMessageTest -->");
+    telRilManager_->SendEmcRescueMessage(slotId, remoteId, message, event);
+    TELEPHONY_LOGI("TelRilTest::SendEmcRescueMessageTest --> finished");
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
+}
+
+/**
  * @brief Set apn initialization information
  *
  * @param handler
@@ -2023,6 +2052,88 @@ void TelRilTest::GetNeighboringCellInfoListTest(int32_t slotId, std::shared_ptr<
         bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
         ASSERT_TRUE(syncResult);
     }
+}
+
+/**
+ * @brief Enable emc rescue test
+ *
+ * @param handler
+ */
+void TelRilTest::EnableEmcRescueTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(event, nullptr);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    TELEPHONY_LOGI("TelRilTest::EnableEmcRescue -->");
+    int state = 0;
+    telRilManager_->EnableEmcRescue(slotId, state, event);
+    TELEPHONY_LOGI("TelRilTest::EnableEmcRescue --> finished");
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
+}
+
+/**
+ * @brief Enable emc rescue network search test
+ *
+ * @param handler
+ */
+void TelRilTest::EnableEmcRescueNetworkSearchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(event, nullptr);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    TELEPHONY_LOGI("TelRilTest::EnableEmcRescueNetworkSearch -->");
+    int state = 0;
+    telRilManager_->EnableEmcRescueNetworkSearch(slotId, state, event);
+    TELEPHONY_LOGI("TelRilTest::EnableEmcRescueNetworkSearch --> finished");
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
+}
+
+/**
+ * @brief Start emc rescue service test
+ *
+ * @param handler
+ */
+void TelRilTest::StartEmcRescueServiceTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_START_EMC_RESCUE_SERVICE);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(event, nullptr);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    TELEPHONY_LOGI("TelRilTest::StartEmcRescueService -->");
+    int32_t state = 0;
+    int64_t ueId = 1;
+    telRilManager_->StartEmcRescueService(slotId, ueId, state, event);
+    TELEPHONY_LOGI("TelRilTest::StartEmcRescueService --> finished");
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
+}
+
+/**
+ * @brief Config emc rescue rsrp report test
+ *
+ * @param handler
+ */
+void TelRilTest::ConfigEmcRescueRsrpReportTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(event, nullptr);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    TELEPHONY_LOGI("TelRilTest::ConfigEmcRescueRsrpReport -->");
+    int32_t enable = 0;
+    int32_t chgThresh = 1;
+    telRilManager_->ConfigEmcRescueRsrpReport(slotId, enable, chgThresh, event);
+    TELEPHONY_LOGI("TelRilTest::ConfigEmcRescueRsrpReport --> finished");
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
 }
 
 /**

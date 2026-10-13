@@ -108,6 +108,12 @@ public:
     MOCK_METHOD(int32_t, IsGsm, (int32_t slotId, bool &isGsm), (override));
     MOCK_METHOD(int32_t, IsCdma, (int32_t slotId, bool &isCdma), (override));
     MOCK_METHOD(int32_t, UpdateOperatorName, (int32_t slotId), (override));
+    MOCK_METHOD(int32_t, StartEmcRescueService, (int64_t ueId), (override));
+    MOCK_METHOD(int32_t, StopEmcRescueService, (int64_t ueId), (override));
+    MOCK_METHOD(bool, IsInEmcRescueMode, (), (override));
+    MOCK_METHOD(int32_t, RegisterEmcRescueNetInfoCallback, (const int32_t tokenId, int32_t type,
+        const sptr<EmcRescueNetInfoCallback> &callback), (override));
+    MOCK_METHOD(int32_t, UnRegisterEmcRescueNetInfoCallback, (const int32_t tokenId, int32_t type), (override));
     MOCK_METHOD(void, UpdateDeviceState, (int32_t slotId, bool isEnterStrMode, bool isNeedUpdateNetworkState),
         (override));
     MOCK_METHOD(int32_t, GetManualNetworkScanState, (int32_t slotId, NSCALLBACK &callback), (override));

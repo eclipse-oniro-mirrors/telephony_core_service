@@ -107,6 +107,7 @@ enum class DiffInterfaceId {
     TEST_ADD_CDMA_SMS,
     TEST_DEL_CDMA_SMS,
     TEST_UPDATE_CDMA_SMS,
+    TEST_SEND_EMC_RESCUE_MESSAGE,
 
     TEST_SET_POWER_STATE,
     TEST_GET_POWER_STATE,
@@ -139,6 +140,10 @@ enum class DiffInterfaceId {
     TEST_SET_NR_OPTION_MODE,
     TEST_GET_NR_SSBID_INFO,
     TEST_GET_NEIGHBORING_CELL_INFO_LIST_TYPE,
+    TEST_ENABLE_EMC_RESCUE_,
+    TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH,
+    TEST_START_EMC_RESCUE_SERVICE,
+    TEST_CONFIG_EMC_RESCUE_RSRP_REPORT,
     TEST_EXIT,
 };
 
@@ -255,6 +260,7 @@ private:
     void DelRilCmCdmaSmsTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
     void UpdateRilCmCdmaSmsTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
     void SetVoNRSwitchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
+    void SendEmcRescueMessageTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
 
     /* =========== Cellular Data Start ============= */
     void DataSetInitApnInfoTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
@@ -300,6 +306,10 @@ private:
     uint32_t GetRandNum();
     std::string GetRandPhoneNum(const int len);
     bool WaitGetResult(int32_t eventId, std::shared_ptr<AppExecFwk::EventHandler> handler, int32_t timeOut);
+    void EnableEmcRescueTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
+    void EnableEmcRescueNetworkSearchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
+    void StartEmcRescueServiceTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
+    void ConfigEmcRescueRsrpReportTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler);
 
 private:
     static std::shared_ptr<Telephony::ITelRilManager> telRilManager_;

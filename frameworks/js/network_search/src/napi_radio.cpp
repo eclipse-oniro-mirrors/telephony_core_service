@@ -35,6 +35,7 @@
 #include "telephony_errors.h"
 #include "telephony_log_wrapper.h"
 #include "telephony_ext_utils_wrapper.h"
+#include "napi_emc_rescue_callback_manager.h"
 #include "manual_network_scan_state_callback.h"
 #include "manual_network_scan_callback_manager.h"
 
@@ -1406,6 +1407,121 @@ static napi_value TurnOffRadio(napi_env env, napi_callback_info info)
     }
     return NapiUtil::HandleAsyncWork(
         env, asyncContext.release(), "TurnOffRadio", NativeTurnOffRadio, TurnOffRadioCallback);
+}
+
+static void NativeEmcRescueServiceCallBack(napi_env env, napi_status status, void *data)
+{
+    if (data == nullptr) {
+        TELEPHONY_LOGE("NativeEmcRescueServiceCallBack data is nullptr");
+        NapiUtil::ThrowParameterError(env);
+        return;
+    }
+    auto asyncContext = (EmcRescueAsyncContext *)data;
+    if (asyncContext->deferred != nullptr) {
+        if (asyncContext->resolved == TELEPHONY_SUCCESS) {
+            napi_value promiseValue = nullptr;
+            napi_create_int32(env, asyncContext->result, &promiseValue);
+            napi_status ret = napi_resolve_deferred(env, asyncContext->deferred, promiseValue);
+            TELEPHONY_LOGI("promise successful result = %{public}d", ret);
+        } else {
+            JsError error = NapiUtil::ConverErrorMessageForJs(asyncContext->errorCode);
+            napi_status ret = napi_reject_deferred(env, asyncContext->deferred,
+                NapiUtil::CreateErrorMessageWithErrorCode(env, error.errorMessage, error.errorCode));
+            TELEPHONY_LOGI("promise failed result = %{public}d", ret);
+        }
+    } else if (asyncContext->callbackRef != nullptr){
+        napi_value callbackValue[ARRAY_INDEX_THIRD] = { 0 };
+        if (asyncContext->resolved == TELEPHONY_SUCCESS){
+            callbackValue[ARRAY_INDEX_FIRST] = NapiUtil::CreateUndefined(env);
+            napi_create_int32(env, asyncContext->result, &callbackValue[ARRAY_INDEX_SECOND]);
+        } else {
+            JsError error = NapiUtil::ConverErrorMessageForJs(asyncContext->errorCode);
+            callbackValue[ARRAY_INDEX_FIRST] =
+                NapiUtil::CreateErrorMessageWithErrorCode(env, error.errorMessage, error.errorCode);
+            callbackValue[ARRAY_INDEX_SECOND] = NapiUtil::CreateUndefined(env);
+        }
+        napi_value callback = nullptr;
+        napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+        napi_value result = nullptr;
+        napi_status ret = napi_call_function(env, nullptr, callback, std::size(callbackValue), callbackValue, &result);
+        TELEPHONY_LOGI("callback result = %{public}d", ret);
+        napi_delete_reference(env, asyncContext->callbackRef);
+    }
+    napi_delete_async_work(env, asyncContext->work);
+    delete asyncContext;
+    asyncContext = nullptr;
+}
+
+static void NativeStartEmcRescueService(napi_env env, void *data)
+{
+    TELEPHONY_LOGI("NativeStartEmcRescueService enter");
+    if (data == nullptr) {
+        TELEPHONY_LOGE("NativeStartEmcRescueService data is nullptr");
+        NapiUtil::ThrowParameterError(env);
+        return;
+    }
+    auto asyncContext = (EmcRescueAsyncContext *)data;
+    asyncContext->result = -1;
+    asyncContext->errorCode =
+        DelayedRefSingleton<CoreServiceClient>::GetInstance().StartEmcRescueService(asyncContext->ueId);
+    if (asyncContext->errorCode == TELEPHONY_SUCCESS) {
+        asyncContext->resolved = TELEPHONY_SUCCESS;
+        asyncContext->result = 0;
+    }
+}
+
+static napi_value StartEmcRescueService(napi_env env, napi_callback_info info)
+{
+    TELEPHONY_LOGI("StartEmcRescueService enter.");
+    size_t argc = TWO_VALUE_LIMIT;
+    napi_value argv[TWO_VALUE_LIMIT] = {0};
+    napi_value thisVar = nullptr;
+    void *data;
+    napi_get_cb_info(env, info, &argc, argv, &thisVar, &data);
+    if (!NapiUtil::MatchOneNumberParameter(env, argv, argc)) {
+        TELEPHONY_LOGE("StartEmcRescueService MatchOneNumberParameter failed.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+    auto asyncContext = std::make_unique<EmcRescueAsyncContext>();
+    if (asyncContext == nullptr) {
+        TELEPHONY_LOGE("StartEmcRescueService asyncContext is nullptr.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+    napi_get_value_int64(env, argv[ARRAY_INDEX_FIRST], &asyncContext->ueId);
+    if (argc == TWO_VALUE_LIMIT) {
+        napi_create_reference(env, argv[ARRAY_INDEX_SECOND], DATA_LENGTH_ONE, &(asyncContext->callbackRef));
+    }
+    return NapiUtil::HandleAsyncWork(env, asyncContext.release(), "StartEmcRescueService",
+        NativeStartEmcRescueService, NativeEmcRescueServiceCallBack);
+}
+
+static napi_value StopEmcRescueService(napi_env env, napi_callback_info info)
+{
+    TELEPHONY_LOGI("StopEmcRescueService enter.");
+    size_t argc = TWO_VALUE_LIMIT;
+    napi_value argv[TWO_VALUE_LIMIT] = {0};
+    napi_value thisVar = nullptr;
+    void *data;
+    napi_get_cb_info(env, info, &argc, argv, &thisVar, &data);
+    if (!NapiUtil::MatchOneNumberParameter(env, argv, argc)) {
+        TELEPHONY_LOGE("StopEmcRescueService MatchOneNumberParameter failed.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+    auto asyncContext = std::make_unique<EmcRescueAsyncContext>();
+    if (asyncContext == nullptr) {
+        TELEPHONY_LOGE("StopEmcRescueService asyncContext is nullptr.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+    napi_get_value_int64(env, argv[ARRAY_INDEX_FIRST], &asyncContext->ueId);
+    if (argc == TWO_VALUE_LIMIT) {
+        napi_create_reference(env, argv[ARRAY_INDEX_SECOND], DATA_LENGTH_ONE, &(asyncContext->callbackRef));
+    }
+    return NapiUtil::HandleAsyncWork(env, asyncContext.release(), "StopEmcRescueService",
+        NativeStopEmcRescueService, NativeEmcRescueServiceCallBack);
 }
 
 static void NativeGetOperatorName(napi_env env, void *data)
@@ -2813,9 +2929,36 @@ static bool RegisterImsRegStateCallback(
     return true;
 }
 
+static bool RegisterEmcRescueNetInfoCallback(
+    napi_env env, napi_value thisVar, int32_t type, napi_value argv[], size_t len)
+{
+    int16_t tempLen = static_cast<int16_t>(len);
+    if (tempLen < PARAMETER_COUNT_TWO) {
+        TELEPHONY_LOGE("RegisterEmcRescueNetInfoCallback argv length error");
+        return false;
+    }
+    EmcRescueNetCallback stateCallback;
+    stateCallback.env = env;
+    stateCallback.type = type;
+    napi_create_reference(env, thisVar, DATA_LENGTH_ONE, &(stateCallback.thisVar));
+    napi_create_reference(env, argv[ARRAY_INDEX_SECOND], DEFAULT_REF_COUNT, &(stateCallback.callbackRef));
+
+    int32_t ret =
+        DelayedSingleton<NapiEmcRescueCallbackManager>::GetInstance()->RegisterEmcRescueNetInfoCallback(stateCallback);
+    if (ret != TELEPHONY_SUCCESS) {
+        TELEPHONY_LOGE("RegisterEmcRescueNetInfoCallback failed");
+        ReportFunctionFailed(env, ret, "on_emcRescueNetInfoChange");
+        return false;
+    }
+    return true;
+}
+
 static bool MatchObserverOnParameter(napi_env env, napi_value parameters[], size_t parameterCount)
 {
     switch (parameterCount) {
+        case PARAMETER_COUNT_TWO: {
+            return NapiUtil::MatchParameters(env, parameters, { napi_string, napi_function });
+        }
         case PARAMETER_COUNT_FOUR: {
             return NapiUtil::MatchParameters(env, parameters, { napi_string, napi_number, napi_number, napi_function });
         }
@@ -2828,6 +2971,12 @@ static bool MatchObserverOnParameter(napi_env env, napi_value parameters[], size
 static bool MatchObserverOffParameter(napi_env env, napi_value parameters[], size_t parameterCount)
 {
     switch (parameterCount) {
+        case PARAMETER_COUNT_ONE: {
+            return NapiUtil::MatchParameters(env, parameters, { napi_string });
+        }
+        case PARAMETER_COUNT_TWO: {
+            return NapiUtil::MatchParameters(env, parameters, { napi_string, napi_function });
+        }
         case PARAMETER_COUNT_THREE: {
             return NapiUtil::MatchParameters(env, parameters, { napi_string, napi_number, napi_number });
         }
@@ -2933,7 +3082,7 @@ static napi_value GetBasebandVersion(napi_env env, napi_callback_info info)
         env, asyncContext.release(), "GetBasebandVersion", NativeGetBasebandVersion, GetBasebandVersionCallback);
 }
 
-static napi_value ObserverOn(napi_env env, napi_callback_info info)
+static napi_value ObserverOnImsRegStateChange(napi_env env, napi_callback_info info)
 {
     size_t argc = PARAMETER_COUNT_FOUR;
     napi_value argv[PARAMETER_COUNT_FOUR];
@@ -2985,6 +3134,68 @@ static napi_value ObserverOn(napi_env env, napi_callback_info info)
     return result;
 }
 
+static napi_value ObserverOnEmcRescueCallback(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAMETER_COUNT_TWO;
+    napi_value argv[argc];
+    napi_value thisVar;
+    if (napi_get_cb_info(env, info, &argc, argv, &thisVar, NULL) != napi_ok) {
+        TELEPHONY_LOGE("Can not get thisVar value");
+        return nullptr;
+    }
+    if (!MatchObserverOnParameter(env, argv, argc)) {
+        ReportFunctionFailed(env, ERROR_PARAMETER_COUNTS_INVALID, "on_emcRescueNetInfoChange");
+        return nullptr;
+    }
+    size_t strLength = 0;
+    char callbackType[INFO_MAXIMUM_LIMIT + 1];
+    if (napi_get_value_string_utf8(env, argv[ARRAY_INDEX_FIRST], callbackType, INFO_MAXIMUM_LIMIT, &strLength) !=
+        napi_ok) {
+        TELEPHONY_LOGE("Can not get callbackType value");
+        return nullptr;
+    }
+    std::string tmpStr = callbackType;
+    TELEPHONY_LOGI("ObserverOn is %{public}s", tmpStr.c_str());
+    if (tmpStr.compare("emcRescueNetInfoChange") == 0) {
+        RegisterEmcRescueNetInfoCallback(env, thisVar, NET_INFO_DETAIL, argv, argc);
+    } else if (tmpStr.compare("emcRescueSignalLevelChange") == 0) {
+        RegisterEmcRescueNetInfoCallback(env, thisVar, NET_RSRP, argv, argc);
+    } else {
+        TELEPHONY_LOGE("callbackType is not emcRescueNetInfoChange and is %{public}s", tmpStr.c_str());
+        ReportFunctionFailed(env, ELEPHONY_ERR_ARGUMENT_INVALID, "on_emcRescueNetInfoChange");
+    }
+    napi_value result = nullptr;
+    napi_get_undefined(env, &result);
+    return result;
+}
+
+static napi_value ObserverOn(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAMETER_COUNT_FOUR;
+    napi_value argv[PARAMETER_COUNT_FOUR];
+    napi_value thisVar;
+    if (napi_get_cb_info(env, info, &argc, argv, &thisVar, NULL) != napi_ok) {
+        TELEPHONY_LOGE("Can not get thisVar value");
+        return nullptr;
+    }
+    size_t strLength = 0;
+    char callbackType[INFO_MAXIMUM_LIMIT + 1];
+    if (napi_get_value_string_utf8(env, argv[ARRAY_INDEX_FIRST], callbackType, INFO_MAXIMUM_LIMIT, &strLength) !=
+        napi_ok) {
+        TELEPHONY_LOGE("Can not get callbackType value");
+        return nullptr;
+    }
+    std::string tmpStr = callbackType;
+    napi_value result = nullptr;
+    if (tmpStr == "imsRegStateChange") {
+        result = ObserverOnImsRegStateChange(env, info);
+    } else if (tmpStr == "emcRescueNetInfoChange" ||
+        tmpStr == "emcRescueSignalLevelChange") {
+        result = ObserverOnEmcRescueCallback(env, info);
+    }
+    return result;
+}
+
 static bool UnregisterImsRegStateCallback(napi_env env, int32_t slotId, ImsServiceType imsSrvType)
 {
     int32_t ret = DelayedSingleton<NapiImsRegInfoCallbackManager>::GetInstance()->UnregisterImsRegStateCallback(
@@ -2996,7 +3207,18 @@ static bool UnregisterImsRegStateCallback(napi_env env, int32_t slotId, ImsServi
     return true;
 }
 
-static napi_value ObserverOff(napi_env env, napi_callback_info info)
+static bool UnRegisterEmcRescueNetInfoCallback(napi_env env, int32_t type)
+{
+    int32_t ret = DelayedSingleton<NapiEmcRescueCallbackManager>::GetInstance()->UnRegisterEmcRescueNetInfoCallback(
+        env, type);
+    if (ret != TELEPHONY_SUCCESS) {
+        ReportFunctionFailed(env, ret, "off_emcRescueNetInfoChange");
+        return false;
+    }
+    return true;
+}
+
+static napi_value ObserverOffImsRegStateChange(napi_env env, napi_callback_info info)
 {
     size_t argc = PARAMETER_COUNT_FOUR;
     napi_value argv[PARAMETER_COUNT_FOUR];
@@ -3045,6 +3267,68 @@ static napi_value ObserverOff(napi_env env, napi_callback_info info)
     }
     napi_value result = nullptr;
     napi_get_undefined(env, &result);
+    return result;
+}
+
+static napi_value ObserverOffEmcRescueCallback(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAMETER_COUNT_TWO;
+    napi_value argv[PARAMETER_COUNT_TWO];
+    napi_value thisVar;
+    if (napi_get_cb_info(env, info, &argc, argv, &thisVar, NULL) != napi_ok) {
+        TELEPHONY_LOGE("Can not get thisVar value");
+        return nullptr;
+    }
+    if (!MatchObserverOffParameter(env, argv, argc)) {
+        ReportFunctionFailed(env, ERROR_PARAMETER_COUNTS_INVALID, "on_emcRescueNetInfoChange");
+        return nullptr;
+    }
+    size_t strLength = 0;
+    char callbackType[INFO_MAXIMUM_LIMIT + 1];
+    if (napi_get_value_string_utf8(env, argv[ARRAY_INDEX_FIRST], callbackType, INFO_MAXIMUM_LIMIT, &strLength) !=
+        napi_ok) {
+        TELEPHONY_LOGE("Can not get callbackType value");
+        return nullptr;
+    }
+    std::string tmpStr = callbackType;
+    TELEPHONY_LOGE("ObserverOff is %{public}s", tmpStr.c_str());
+    if (tmpStr.compare("emcRescueNetInfoChange") == 0) {
+        UnRegisterEmcRescueNetInfoCallback(env, NET_INFO_DETAIL);
+    } else if (tmpStr.compare("emcRescueSignalLevelChange") == 0) {
+        UnRegisterEmcRescueNetInfoCallback(env, NET_RSRP);
+    } else {
+        TELEPHONY_LOGE("callbackType is not emcRescueNetInfoChange and is %{public}s", tmpStr.c_str());
+        ReportFunctionFailed(env, TELEPHONY_ERR_ARGUMENT_INVALID, "on_emcRescueNetInfoChange");
+    }
+    napi_value result = nullptr;
+    napi_get_undefined(env, &result);
+    return result;
+}
+
+static napi_value ObserverOff(napi_env env, napi_callback_info info)
+{
+    size_t argc = PARAMETER_COUNT_FOUR;
+    napi_value argv[PARAMETER_COUNT_FOUR];
+    napi_value thisVar;
+    if (napi_get_cb_info(env, info, &argc, argv, &thisVar, NULL) != napi_ok) {
+        TELEPHONY_LOGE("Can not get thisVar value");
+        return nullptr;
+    }
+    size_t strLength = 0;
+    char callbackType[INFO_MAXIMUM_LIMIT + 1];
+    if (napi_get_value_string_utf8(env, argv[ARRAY_INDEX_FIRST], callbackType, INFO_MAXIMUM_LIMIT, &strLength) !=
+        napi_ok) {
+        TELEPHONY_LOGE("Can not get callbackType value");
+        return nullptr;
+    }
+    std::string tmpStr = callbackType;
+    napi_value result = nullptr;
+    if (tmpStr == "imsRegStateChange") {
+        result = ObserverOffImsRegStateChange(env, info);
+    } else if (tmpStr == "emcRescueNetInfoChange" ||
+        tmpStr == "emcRescueSignalLevelChange") {
+        result = ObserverOffEmcRescueCallback(env, info);
+    }
     return result;
 }
 
@@ -3875,6 +4159,8 @@ static napi_value CreateFunctions(napi_env env, napi_value exports)
         DECLARE_NAPI_WRITABLE_FUNCTION("on", ObserverOn),
         DECLARE_NAPI_WRITABLE_FUNCTION("off", ObserverOff),
         DECLARE_NAPI_WRITABLE_FUNCTION("factoryReset", FactoryReset),
+        DECLARE_NAPI_WRITABLE_FUNCTION("startEmergencyRescueService", StartEmcRescueService),
+        DECLARE_NAPI_WRITABLE_FUNCTION("stopEmergencyRescueService", StopEmcRescueService),
         DECLARE_NAPI_WRITABLE_FUNCTION("isManualNetworkScanning", IsManualNetworkScanning),
         DECLARE_NAPI_WRITABLE_FUNCTION("startManualNetworkScan", StartManualNetworkScan),
         DECLARE_NAPI_WRITABLE_FUNCTION("stopManualNetworkScan", StopManualNetworkScan),

@@ -34,6 +34,7 @@
 #include "system_ability_status_change_stub.h"
 #include "tel_event_handler.h"
 #include "tel_ril_types.h"
+#include "tel_ril_call_parcel.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -46,7 +47,7 @@ public:
         int32_t slotId);
     virtual ~NetworkSearchHandler();
     bool Init();
-    void RegisterEvents();
+    void RegisterOtherEvents();
     void UnregisterEvents();
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
     void GetSignalInfo(std::vector<sptr<SignalInformation>> &signals);
@@ -150,6 +151,16 @@ private:
 #ifdef CORE_SERVICE_SATELLITE
     void SatelliteStatusChanged(const AppExecFwk::InnerEvent::Pointer &event);
 #endif // CORE_SERVICE_SATELLITE
+    void EmcRescueNetListChange(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueCellSignalDetected(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueModeStateUpdate(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueNetGroupUpdate(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueNetStatusUpdate(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueRsrpUPdate(const AppExecFwk::InnerEvent::Pointer &event);
+    void ConfigEmcRescueStatusDelay(const AppExecFwk::InnerEvent::Pointer &event);
+    void DelayEnableEmcRescueBoot(const AppExecFwk::InnerEvent::Pointer &event);
+    void GetEmcRescueCallsResponse(const AppExecFwk::InnerEvent::Pointer &event);
+    void OnRilAdapterHostDied(const AppExecFwk::InnerEvent::Pointer &event);
     bool InitOperatorName();
     void SubscribeSystemAbility();
     int32_t IsSatelliteSupported() const;
@@ -158,10 +169,13 @@ private:
     bool SubModuleInit();
     void ClearSignalAndCellInfoList() const;
     bool IsSatelliteOn() const;
+    int32_t IsEmcRescueModeActive() const;
     void RadioOnWhenHasSim(std::shared_ptr<NetworkSearchManager> &networkSearchManager, int32_t radioState) const;
     void UpdateNetworkState();
     void GetDeviceId();
     bool CheckRegistrationState(const std::shared_ptr<NetworkSearchManager> &networkSearchManager);
+    void EmcRescueDelayStart();
+    void RegisterNetWorkSearchEvents();
 
 private:
     std::weak_ptr<NetworkSearchManager> networkSearchManager_;

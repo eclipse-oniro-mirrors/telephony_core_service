@@ -72,6 +72,13 @@ int32_t TelRilCallback::CallRsrvccStatusNotify(const HDI::Ril::V1_1::RilRadioRes
     return Notify(responseInfo, &TelRilManager::GetTelRilCall, &TelRilCall::CallRsrvccStatusNotify);
 }
 
+int32_t TelRilCallback::EmcRescueCallEndNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    const HDi::Ril::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilCall,
+        &TelRilCall::EmcRescueCallEndNotify, emcRescueCallEndInfo);
+}
+
 int32_t TelRilCallback::GetCallListResponse(
     const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo, const HDI::Ril::V1_1::CallInfoList &callList)
 {
@@ -803,6 +810,66 @@ int32_t TelRilCallback::GetNrSsbIdResponse(
         nrCellSsbIds);
 }
 
+int32_t TelRilCallback::EmcRescueNetListNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    const HDI::Ril::V1_5::EmcRescueNetList &emcRescueNetList)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EmcRescueNetListNotify,
+        emcRescueNetList);
+}
+
+int32_t TelRilCallback::EmcRescueRsrpNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    int32_t rsrp)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork, 
+        &TelRilNetwork::EmcRescueRsrpNotify, rsrp);
+}
+
+int32_t TelRilCallback::EmcRescueNetStatusNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    const HDI::Ril::V1_5::EmcRescueNetStatus &emcRescueNetStatus)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork,
+        &TelRilNetwork::EmcRescueNetStatusNotify, emcRescueNetStatus);
+}
+
+int32_t TelRilCallback::EmcRescueNetGroupNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    const HDI::Ril::V1_5::EmcRescueNetGroup &emcRescueNetGroup)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork,
+        &TelRilNetwork::EmcRescueNetGroupNotify, emcRescueNetGroup);
+}
+
+int32_t TelRilCallback::EmcRescueStateNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+    int32_t state)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork,
+        &TelRilNetwork::EmcRescueStateNotify, state);
+}
+
+int32_t TelRilCallback::EmcRescueCellularDetectedNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EmcRescueCellularDetectedNotify);
+}
+
+int32_t TelRilCallback::EnableEmcRescueResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EnableEmcRescueResponse);
+}
+
+int32_t TelRilCallback::EnableEmcRescueNetworkSearchResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EnableEmcRescueNetworkSearchResponse);
+}
+
+int32_t TelRilCallback::StartEmcRescueServiceResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::StartEmcRescueServiceResponse);
+}
+
+int32_t TelRilCallback::ConfigEmcRescueRsrpReportResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::ConfigEmcRescueRsrpReportResponse);
+}
+
 int32_t TelRilCallback::NewSmsNotify(
     const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo, const HDI::Ril::V1_1::SmsMessageInfo &smsMessageInfo)
 {
@@ -826,6 +893,13 @@ int32_t TelRilCallback::NewSmsStoredOnSimNotify(
 {
     return Notify(
         responseInfo, &TelRilManager::GetTelRilSms, &TelRilSms::NewSmsStoredOnSimNotify, recordNumber, indicationType);
+}
+
+int32_t TelRilCallback::NewEmcRescueMessageNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
+        const HDI::Ril::V1_5::EmcRescueMessage &emcRescueMessage)
+{
+    return Notify(responseInfo, &TelRilManager::GetTelRilSms,
+        &TelRilSms::NewEmcRescueMessageNotify, emcRescueMessage);
 }
 
 int32_t TelRilCallback::CBConfigNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
@@ -918,6 +992,11 @@ int32_t TelRilCallback::SendSmsMoreModeResponse(const HDI::Ril::V1_1::RilRadioRe
 int32_t TelRilCallback::SendSmsAckResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
 {
     return Response(responseInfo, &TelRilManager::GetTelRilSms, &TelRilSms::SendSmsAckResponse);
+}
+
+int32_t TelRilCallback::SendEmcRescueMessageResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(responseInfo, &TelRilManager::SendEmcRescueMessageResponse, &TelRilSms::SendEmcRescueMessageResponse);
 }
 
 int32_t TelRilCallback::CommonErrorResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)

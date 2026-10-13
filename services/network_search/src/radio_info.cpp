@@ -19,6 +19,7 @@
 #include "network_search_manager.h"
 #include "telephony_errors.h"
 #include "telephony_log_wrapper.h"
+#include "emc_rescue_mode_control.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -321,6 +322,7 @@ void RadioInfo::AirplaneModeChange()
     }
     nsm->SetLocalAirplaneMode(slotId_, isAirplaneModeOn);
     TELEPHONY_LOGI("airplaneMode:%{public}d, slotId:%{public}d", isAirplaneModeOn, slotId_);
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleAirplaneModeChange(slotId_, isAirplaneModeOn);
 }
 
 void RadioInfo::SetRadioOnIfNeeded()

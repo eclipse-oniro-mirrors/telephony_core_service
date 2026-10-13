@@ -750,6 +750,35 @@ int32_t TelRilManager::GetNrSsbId(int32_t slotId, const AppExecFwk::InnerEvent::
     return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId), &TelRilNetwork::GetNrSsbId);
 }
 
+int32_t TelRilManager::EnableEmcRescue(int32_t slotId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response)
+{
+    TELEPHONY_LOGI("EnableEmcRescue state:%{public}d", state);
+    return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId), &TelRilNetwork::EnableEmcRescue, state);
+}
+
+int32_t TelRilManager::EnableEmcRescueNetworkSearch(
+    int32_t slotId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response)
+{
+    TELEPHONY_LOGI("EnableEmcRescueNetworkSearch state:%{public}d", state);
+    return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId),
+        &TelRilNetwork::EnableEmcRescueNetworkSearch, state);
+}
+
+int32_t TelRilManager::StartEmcRescueService(int32_t slotId, int64_t ueId, int32_t state,
+    const AppExecFwk::InnerEvent::Pointer &response)
+{
+    TELEPHONY_LOGI("StartEmcRescueService state:%{public}d", state);
+    return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId),
+        &TelRilNetwork::StartEmcRescueService, ueId, state);
+}
+
+int32_t TelRilManager::ConfigEmcRescueRsrpReport(int32_t slotId, int32_t enable, int32_t chgThresh,
+        const AppExecFwk::InnerEvent::Pointer &response)
+{
+    return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId),
+        &TelRilNetwork::ConfigEmcRescueRsrpReport, enable, chgThresh);
+}
+
 /*********************** TelRilNetwork end ****************************/
 /*********************** TelRilSms start ******************************/
 int32_t TelRilManager::SendGsmSms(
@@ -845,6 +874,13 @@ int32_t TelRilManager::UpdateCdmaSimMessage(
 {
     return TaskSchedule(response, "TelRilSms", GetTelRilSms(slotId), &TelRilSms::UpdateCdmaSimMessage,
         cdmaSimMsg.cdmaIndex, cdmaSimMsg.status, cdmaSimMsg.pdu);
+}
+
+int32_t TelRilManager::SendEmcRescueMessage(int32_t slotId, int32_t remoteId, std::string &message,
+        const AppExecFwk::InnerEvent::Pointer &response)
+{
+    return TaskSchedule(response, "TelRilSms", GetTelRilSms(slotId), &TelRilSms::SendEmcRescueMessage,
+        remoteId, message);
 }
 
 /*********************** TelRilSms end ********************************/

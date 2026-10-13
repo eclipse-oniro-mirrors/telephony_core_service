@@ -1125,6 +1125,117 @@ HWTEST_F(CoreServiceTest, HasOperatorPrivileges004, Function | MediumTest | Leve
     EXPECT_TRUE(ret == TELEPHONY_ERR_SUCCESS);
 }
 
+/************************************************* RegisterEmcRescueNetInfoCallback ********************************************/
+HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback001, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(false);
+    int32_t ret = g_coreService->RegisterEmcRescueNetInfoCallback(0, nullptr);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API);
+}
+
+HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback002, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    int32_t ret = g_coreService->RegisterEmcRescueNetInfoCallback(0, nullptr);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_PERMISSION_ERR);
+}
+
+HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback003, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::GET_TELEPHONY_STATE);
+    g_coreService->networkSearchManager_ = nullptr;
+    int32_t ret = g_coreService->RegisterEmcRescueNetInfoCallback(0, nullptr);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback004, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::GET_TELEPHONY_STATE);
+    int32_t ret = g_coreService->RegisterEmcRescueNetInfoCallback(0, nullptr);
+    EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+/************************************************* UnRegisterEmcRescueNetInfoCallback ********************************************/
+HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback001, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(false);
+    int32_t ret = g_coreService->UnRegisterEmcRescueNetInfoCallback(0);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API);
+}
+
+HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback002, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    int32_t ret = g_coreService->UnRegisterEmcRescueNetInfoCallback(0);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_PERMISSION_ERR);
+}
+
+HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback003, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::GET_TELEPHONY_STATE);
+    g_coreService->networkSearchManager_ = nullptr;
+    int32_t ret = g_coreService->UnRegisterEmcRescueNetInfoCallback(0);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback004, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::GET_TELEPHONY_STATE);
+    int32_t ret = g_coreService->UnRegisterEmcRescueNetInfoCallback(0);
+    EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+/************************************************* Start/StopEmcRescueService ********************************************/
+HWTEST_F(CoreServiceTest, EmcRescueService001, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(false);
+    int64_t ueId = 1;
+    int32_t ret = g_coreService->StartEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API);
+
+    ret = g_coreService->StopEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API);
+}
+
+HWTEST_F(CoreServiceTest, EmcRescueService002, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    int64_t ueId = 1;
+    int32_t ret = g_coreService->StartEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_PERMISSION_ERR);
+
+    ret = g_coreService->StopEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_PERMISSION_ERR);
+}
+
+HWTEST_F(CoreServiceTest, EmcRescueService003, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::SET_TELEPHONY_STATE);
+    g_coreService->networkSearchManager_ = nullptr;
+    int64_t ueId = 1;
+    int32_t ret = g_coreService->StartEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+
+    ret = g_coreService->StopEmcRescueService(ueId);
+    EXPECT_TRUE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+HWTEST_F(CoreServiceTest, EmcRescueService004, Function | MediumTest | Level1)
+{
+    TelephonyPermissionTestHelper helper(true);
+    helper.GrantPermission(Permission::SET_TELEPHONY_STATE);
+    int64_t ueId = 1;
+    int32_t ret = g_coreService->StartEmcRescueService(ueId);
+    EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+    ret = g_coreService->StopEmcRescueService(ueId);
+    EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
 HWTEST_F(CoreServiceTest, SetSimLabelIndex001, Function | MediumTest | Level1)
 {
     TelephonyPermissionTestHelper helper(false);

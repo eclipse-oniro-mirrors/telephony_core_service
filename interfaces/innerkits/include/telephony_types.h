@@ -53,6 +53,7 @@ int32_t maxSlotCount_ = 0;
 int32_t esimDefaultSlotId_ = ESIM_DEFAULT_SLOTID;
 int32_t vSimModemCount_ = VSIM_DEFAULT_VALUE;
 constexpr const char *SATELLITE_DEFAULT_VALUE = "0";
+constexpr const char *EMC_RESCUE_DEFAULT_VALUE = "0";
 constexpr const char *DEFAULT_SLOT_COUNT = "1";
 constexpr const char *DEFAULT_ESIM_SLOT_ID = "0";
 constexpr const char *TEL_SIM_SLOT_COUNT = "const.telephony.slotCount";
@@ -74,6 +75,7 @@ constexpr const char *DYNAMIC_POWEROFF_MODEM = "telephony.dynamic_poweroff_modem
 constexpr const char *DYNAMIC_POWEROFF_MODEM_WITH_STR = "telephony.dynamic_poweroff_modem_with_str";
 constexpr const char *ENTER_STR_TELEPHONY_NOTIFY = "usual.event.TELEPHONY_ENTER_STR"; // enter tele power mode broadcast
 constexpr const char *EXIT_STR_TELEPHONY_NOTIFY = "usual.event.TELEPHONY_EXIT_STR"; // exit tele power mode broadcast
+constexpr const char *TEL_EMC_RESCUE_MODE_STATUS = "telephony.emc_rescue.state";
 }
 
 template<typename T>
