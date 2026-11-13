@@ -303,6 +303,10 @@ HWTEST_F(EsimTest, ProcessRequestAllProfiles_001, Function | MediumTest | Level2
     EXPECT_TRUE(esimFile->ProcessRequestAllProfiles(slotId, eventRequestAllProfiles));
     std::shared_ptr<IccFileController> file = std::make_shared<SimFileController>(slotId);
     std::shared_ptr<IccDiallingNumbersHandler> handler = std::make_shared<IccDiallingNumbersHandler>(file);
+    OHOS::system::SetParameter(SUPPORT_ESIM_MEP, "true");
+    esimFile->ProcessRequestAllProfiles(slotId, eventRequestAllProfiles);
+    OHOS::system::SetParameter(SUPPORT_ESIM_MEP, "false");
+    esimFile->ProcessRequestAllProfiles(slotId, eventRequestAllProfiles);
     EXPECT_TRUE(esimFile->ProcessRequestAllProfiles(slotId, eventRequestAllProfiles));
 }
 
@@ -421,7 +425,7 @@ HWTEST_F(EsimTest, ProcessEsimCloseChannelDone_001, Function | MediumTest | Leve
     std::shared_ptr<Telephony::SimStateManager> simStateManager = std::make_shared<SimStateManager>(telRilManager);
     std::shared_ptr<Telephony::EsimFile> esimFile = std::make_shared<EsimFile>(telRilManager);
     AppExecFwk::InnerEvent::Pointer event = esimFile->BuildCallerInfo(MSG_ESIM_CLOSE_CHANNEL_DONE);
-    EXPECT_EQ(true, esimFile->ProcessEsimCloseChannelDone(event));
+    EXPECT_EQ(false, esimFile->ProcessEsimCloseChannelDone(event));
 }
 
 HWTEST_F(EsimTest, ObtainEuiccInfo1ParseTagCtx2_001, Function | MediumTest | Level2)

@@ -17,7 +17,7 @@
 #define NETWORK_SEARCH_INCLUDE_NETWORK_SEARCH_STATE_H
 
 #include <memory>
-#include <mutex>
+#include <ffrt.h>
 #include "network_state.h"
 #include "network_type.h"
 #include "ims_core_service_types.h"
@@ -63,13 +63,14 @@ private:
     void NotifyNrStateChange();
     void NotifyImsStateChange(ImsServiceType imsSrvType, const ImsRegInfo &info);
     ImsRegState GetImsRegState(const ImsServiceType type);
+    static std::string& GetRoamingString();
 
 private:
-    std::mutex mutex_;
+    ffrt::mutex mutex_;
     std::weak_ptr<NetworkSearchManager> networkSearchManager_;
     std::unique_ptr<NetworkState> networkState_ = nullptr;
     std::unique_ptr<NetworkState> networkStateOld_ = nullptr;
-    std::mutex imsMutex_;
+    ffrt::mutex imsMutex_;
     bool imsRegStatus_ = false;
     int32_t slotId_ = 0;
     std::unique_ptr<ImsServiceStatus> imsServiceStatus_ = nullptr;

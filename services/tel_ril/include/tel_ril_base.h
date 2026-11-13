@@ -17,7 +17,6 @@
 #define TEL_RIL_BASE_H
 
 #include <any>
-#include <mutex>
 
 #include "event_runner.h"
 #include "functional"
@@ -108,8 +107,8 @@ private:
 
 private:
     static std::atomic_int nextSerialId_;
-    static std::unordered_map<int32_t, std::shared_ptr<TelRilRequest>> requestMap_;
-    static std::mutex requestLock_;
+    static std::map<int32_t, std::shared_ptr<TelRilRequest>> requestMap_;
+    static ffrt::mutex requestLock_;
     static std::shared_ptr<TelRilHandler> handler_;
 };
 

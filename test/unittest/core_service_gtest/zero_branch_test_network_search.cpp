@@ -1244,6 +1244,44 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_012, Function |
 }
 
 /**
+ * @tc.number   Telephony_NetworkSearchManager_013
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_013, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<MockSimManager>();
+    using ::testing::_;
+    EXPECT_CALL(*simManager, GetSimState(_, _))
+        .WillOnce([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_NOT_PRESENT;
+            return 0;
+        })
+        .WillOnce([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_UNKNOWN;
+            return 0;
+        })
+        .WillRepeatedly([=](int32_t arg1, SimState &outParam) {
+            outParam = SimState::SIM_STATE_READY;
+            return 0;
+        });
+    
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    inner->networkSearchHandler_ = networkSearchHandler;
+    networkSearchManager->AddManagerInner(0, inner);
+    TELEPHONY_EXT_WRAPPER.InitTelephonyExtWrapper();
+    EXPECT_FALSE(networkSearchManager->IsManualSearchNeedFilterInfo());
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, true), TELEPHONY_ERR_SUCCESS);
+    EXPECT_EQ(networkSearchManager->StartOrStopManualNetworkScan(0, false), TELEPHONY_ERR_SUCCESS);
+}
+
+/**
  * @tc.number   Telephony_ManualNetworkScan_001
  * @tc.name     test error branch
  * @tc.desc     Function test
@@ -1765,6 +1803,43 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_009, Function |
     networkSearchHandler->ManualScanStateChanged(event);
     event = nullptr;
     networkSearchHandler->ManualScanStateChanged(event);
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearchHandler_010
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_010, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<SimManager> simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    
+    auto manualScanResult = std::make_shared<ManualScanResult>();
+    auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+    networkSearchManager->isManualNetworkSearching_ = true;
+    EXPECT_TRUE(networkSearchManager->GetManualNetworkScanState());
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    networkSearchManager->isManualNetworkSearching_ = false;
+    EXPECT_FALSE(networkSearchManager->GetManualNetworkScanState());
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    networkSearchHandler->networkSearchManager_.reset();
+    networkSearchHandler->ManualScanStateChanged(event);
+
+    auto availableNetworkList = std::make_shared<AvailableNetworkList>();
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT, availableNetworkList);
+    networkSearchHandler->ManualGetPlmnListResult(event);
+
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT);
+    networkSearchHandler->ManualGetPlmnListResult(event);
+
+    event = nullptr;
+    networkSearchHandler->ManualGetPlmnListResult(event);
 }
  
 /**
@@ -2304,6 +2379,114 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_UpdateDeviceState, Function | Medium
     inner->deviceStateHandler_ = nullptr;
     networkSearchManager->UpdateDeviceState(0, true, false);
     EXPECT_TRUE(inner->networkSearchHandler_ != nullptr);
+}
+
+/**
+ * @tc.number   Telephony_HandleResponseError_001
+ * @tc.name     test HandleResponseError with error response flag matched
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_HandleResponseError_001, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    networkSearchManager->AddManagerInner(0, inner);
+    networkSearchHandler->networkSearchManager_ = networkSearchManager;
+    networkSearchManager->SetRadioStateValue(0, ModemPowerState::CORE_SERVICE_POWER_ON);
+
+    inner->InitMsgNum();
+    inner->IncreaseSerialNum();
+    auto respInfo = std::make_shared<RadioResponseInfo>();
+    respInfo->flag = static_cast<int32_t>(inner->GetSerialNum());
+    respInfo->error = ErrType::ERR_GENERIC_FAILURE;
+    AppExecFwk::InnerEvent::Pointer errorEvent =
+        AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_DATA_REG_STATE, respInfo);
+    networkSearchHandler->RadioRilDataRegState(errorEvent);
+    EXPECT_EQ(inner->msgNum_, 2);
+}
+
+/**
+ * @tc.number   Telephony_HandleResponseError_002
+ * @tc.name     test HandleResponseError with error response flag not matched
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_HandleResponseError_002, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    networkSearchManager->AddManagerInner(0, inner);
+    networkSearchHandler->networkSearchManager_ = networkSearchManager;
+    networkSearchManager->SetRadioStateValue(0, ModemPowerState::CORE_SERVICE_POWER_ON);
+
+    inner->InitMsgNum();
+    int64_t currentSerial = inner->IncreaseSerialNum();
+    auto respInfo = std::make_shared<RadioResponseInfo>();
+    respInfo->flag = static_cast<int32_t>(currentSerial - 1);
+    AppExecFwk::InnerEvent::Pointer outdatedEvent =
+        AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_DATA_REG_STATE, respInfo);
+    networkSearchHandler->RadioRilVoiceRegState(outdatedEvent);
+    EXPECT_EQ(inner->msgNum_, 3);
+}
+
+/**
+ * @tc.number   Telephony_HandleResponseError_003
+ * @tc.name     test HandleResponseError with no shared object in event
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_HandleResponseError_003, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    networkSearchManager->AddManagerInner(0, inner);
+    networkSearchHandler->networkSearchManager_ = networkSearchManager;
+    networkSearchManager->SetRadioStateValue(0, ModemPowerState::CORE_SERVICE_POWER_ON);
+
+    inner->InitMsgNum();
+    inner->IncreaseSerialNum();
+    AppExecFwk::InnerEvent::Pointer emptyEvent =
+        AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_DATA_REG_STATE, 0);
+    networkSearchHandler->RadioRilOperator(emptyEvent);
+    EXPECT_EQ(inner->msgNum_, 3);
+}
+
+/**
+ * @tc.number   Telephony_HandleResponseError_004
+ * @tc.name     test normal PsRegStatusResultInfo with flag matched
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_HandleResponseError_004, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, 0);
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    networkSearchManager->AddManagerInner(0, inner);
+    networkSearchHandler->networkSearchManager_ = networkSearchManager;
+    networkSearchManager->SetRadioStateValue(0, ModemPowerState::CORE_SERVICE_POWER_ON);
+
+    inner->InitMsgNum();
+    int64_t currentSerial = inner->IncreaseSerialNum();
+    auto psRegInfo = std::make_shared<PsRegStatusResultInfo>();
+    psRegInfo->flag = currentSerial;
+    psRegInfo->regStatus = TelRilRegStatus::REG_MT_HOME;
+    AppExecFwk::InnerEvent::Pointer normalEvent =
+        AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_DATA_REG_STATE, psRegInfo);
+    networkSearchHandler->RadioRilDataRegState(normalEvent);
+    EXPECT_EQ(inner->msgNum_, 2);
 }
 } // namespace Telephony
 } // namespace OHOS

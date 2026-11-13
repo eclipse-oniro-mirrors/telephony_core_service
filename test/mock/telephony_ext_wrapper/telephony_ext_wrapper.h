@@ -26,6 +26,8 @@
 #include "operator_name_params.h"
 #include "telephony_types.h"
 #include "telephony_log_wrapper.h"
+#include "i_raw_parcel_callback.h"
+#include "i_hidden_camera_detection_callback.h"
 #include <memory>
 #include <vector>
 #include <string>
@@ -129,7 +131,6 @@ public:
     typedef void (*RegisterEsimSwitchNotify)(
         int32_t slotId, const std::shared_ptr<OHOS::AppExecFwk::EventHandler> &handler, int32_t what);
     typedef void (*ProcessCellScanNetwork)(int32_t slotId, bool isStart);
-    typedef bool (*GetManualNetworkSearchState)();
     typedef void (*RegistryCoreNotify)(
         int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     typedef void (*UnRegistryCoreNotify)(
@@ -137,6 +138,15 @@ public:
     typedef void (*SetActiveSim)(int32_t slotId, int32_t enable);
     typedef int32_t (*GetRealSimCountExtFunc)(int32_t realSlotCount);
     typedef bool (*GetResetActiveFlagFunc)(int32_t slotId, bool &isActive);
+    typedef void (*SavePreferredNetworkValue)(int32_t slotId, int32_t networkMode);
+    typedef int32_t (*SwapM0M2SimCardsFunc)(int32_t slotId);
+    typedef int32_t (*SwapTwoModemSimCardsFunc)(int32_t slotId);
+    typedef bool (*GetSimLabelIndexFromLsiCfgFunc)(int32_t slotId, int32_t &simLabelindex);
+    typedef void (*NotifyRebootDetectSim)(bool isPSIM1Prensent, bool isPSIM2Prensent);
+    typedef int32_t (*StartHiddenCameraDetectionExtFunc)(const sptr<IHiddenCameraDetectionCallback> &callback,
+        const HiddenCameraDetectionConfig &config, const sptr<IRawParcelCallback> &rawCallback);
+    typedef int32_t (*StopHiddenCameraDetectionExtFunc)(const sptr<IRawParcelCallback> &rawCallback);
+    typedef int32_t (*KeepHiddenCameraDetectionExtFunc)(const sptr<IRawParcelCallback> &rawCallback);
     // === members ===
     CHECK_OPC_VERSION_IS_UPDATE checkOpcVersionIsUpdate_ = nullptr;
     UPDATE_OPC_VERSION updateOpcVersion_ = nullptr;
@@ -210,17 +220,23 @@ public:
     IsDistributedCommunicationConnected isDistributedCommunicationConnected_ = nullptr;
     RegisterEsimSwitchNotify registerEsimSwitchNotify_ = nullptr;
     RegisterEsimSwitchNotify unregisterEsimSwitchNotify_ = nullptr;
+    StartHiddenCameraDetectionExtFunc startHiddenCameraDetectionExt_ = nullptr;
+    StopHiddenCameraDetectionExtFunc stopHiddenCameraDetectionExt_ = nullptr;
+    KeepHiddenCameraDetectionExtFunc keepHiddenCameraDetectionExt_ = nullptr;
     bool GetStkBundleName(std::string &bundleName);
     void SendSimChgTypeInfo(int32_t slotId, int32_t type);
     bool ReportEventToChr(int32_t slotId, const char* scenario, int32_t cause);
     void ProcessCellScanNetworkFunc(int32_t slotId, bool isStart);
-    bool GetManualNetworkSearchStateFunc();
     void RegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     void UnRegistryCoreNotifyFunc(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what);
     void SetActiveSimFunc(int32_t slotId, int32_t enable);
     int32_t GetRealSimCountExt(int32_t realSlotCount);
     bool GetResetActiveFlag(int32_t slotId, bool &isActive);
-
+    void SavePreferredNetworkValueFunc(int32_t slotId, int32_t networkMode);
+    int32_t SwapM0M2SimCards(int32_t slotId);
+    int32_t SwapTwoModemSimCards(int32_t slotId);
+    bool GetSimLabelIndexFromLsiCfg(int32_t slotId, int32_t &simLabelindex);
+    void NotifyRebootDetectSimFnc(bool isPSIM1Prensent, bool isPSIM2Prensent);
 private:
     void* telephonyExtWrapperHandle_ = nullptr;
     void* telephonyVSimWrapperHandle_ = nullptr;
@@ -229,12 +245,14 @@ private:
     SendSimChgTypeInfoFunc sendSimChgTypeInfo_ = nullptr;
     ReportEventToChrFunc reportEventToChr_ = nullptr;
     ProcessCellScanNetwork processCellScanNetwork_ = nullptr;
-    GetManualNetworkSearchState getManualNetworkSearchState_ = nullptr;
     RegistryCoreNotify registryCoreNotify_ = nullptr;
     UnRegistryCoreNotify unRegistryCoreNotify_ = nullptr;
     SetActiveSim setActiveSim_ = nullptr;
     GetRealSimCountExtFunc getRealSimCountExt_ = nullptr;
     GetResetActiveFlagFunc getResetActiveFlag_ = nullptr;
+    SavePreferredNetworkValue savePreferredNetworkValue_ = nullptr;
+    GetSimLabelIndexFromLsiCfgFunc getSimLabelIndexFromLsiCfg_ = nullptr;
+    NotifyRebootDetectSim notifyRebootDetectSim_ = nullptr;
     void InitTelephonyExtWrapperForNetWork();
     void InitTelephonyExtWrapperForNetWork1();
     void InitTelephonyExtWrapperForVoiceMail();
@@ -246,6 +264,7 @@ private:
     void InitTelephonyExtWrapperForOpkeyVersion();
     void InitTelephonyExtWrapperForOpnameVersion();
     void InitTelephonyExtWrapperForDynamicLoad();
+    void InitTelephonyExtWrapperForSense();
 };
 
 // =================== 空实现函数（全局函数） ===================
@@ -398,10 +417,6 @@ inline int32_t ReportEventToChrImpl(int32_t slotId, const char* scenario, int32_
     return 0;
 }
 inline void ProcessCellScanNetworkImpl(int32_t slotId, bool isStart) {}
-inline bool GetManualNetworkSearchStateImpl()
-{
-    return false;
-}
 inline void RegistryCoreNotifyImpl(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {}
 inline void UnRegistryCoreNotifyImpl(int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
@@ -411,6 +426,7 @@ inline bool GetResetActiveFlagImpl(int32_t slotId, bool &isActive)
 {
     return false;
 }
+inline void SavePreferredNetworkValueImpl(int32_t slotId, int32_t networkMode) {}
 // =================== TelephonyExtWrapper 成员 inline 实现（绑定空实现） ===================
 inline TelephonyExtWrapper::TelephonyExtWrapper() = default;
 
@@ -471,9 +487,9 @@ inline void TelephonyExtWrapper::InitTelephonyExtWrapperForNetWork1()
     isInModem2Optimization_ = &IsInModem2OptimizationImpl;
     clearSignalInfoCache_ = &ClearSignalInfoCacheImpl;
     processCellScanNetwork_ = &ProcessCellScanNetworkImpl;
-    getManualNetworkSearchState_ = &GetManualNetworkSearchStateImpl;
     registryCoreNotify_ = &RegistryCoreNotifyImpl;
     unRegistryCoreNotify_ = &UnRegistryCoreNotifyImpl;
+    savePreferredNetworkValue_ = &SavePreferredNetworkValueImpl;
 }
 
 inline void TelephonyExtWrapper::InitTelephonyExtWrapperForVoiceMail()
@@ -596,14 +612,6 @@ inline void TelephonyExtWrapper::ProcessCellScanNetworkFunc(int32_t slotId, bool
     }
 }
 
-inline bool TelephonyExtWrapper::GetManualNetworkSearchStateFunc()
-{
-    if (getManualNetworkSearchState_ != nullptr) {
-        return getManualNetworkSearchState_();
-    }
-    return false;
-}
-
 inline void TelephonyExtWrapper::RegistryCoreNotifyFunc(int32_t slotId,
     const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
@@ -642,6 +650,36 @@ inline bool TelephonyExtWrapper::GetResetActiveFlag(int32_t slotId, bool &isActi
     }
     return false;
 }
+
+inline void TelephonyExtWrapper::SavePreferredNetworkValueFunc(int32_t slotId, int32_t networkMode)
+{
+    if (savePreferredNetworkValue_ != nullptr) {
+        savePreferredNetworkValue_(slotId, networkMode);
+    }
+}
+
+inline int32_t TelephonyExtWrapper::SwapM0M2SimCards(int32_t slotId)
+{
+    return 0;
+}
+
+inline int32_t TelephonyExtWrapper::SwapTwoModemSimCards(int32_t slotId)
+{
+    return slotId;
+}
+
+inline bool TelephonyExtWrapper::GetSimLabelIndexFromLsiCfg(int32_t slotId, int32_t &simLabelindex)
+{
+    return true;
+}
+
+inline void TelephonyExtWrapper::NotifyRebootDetectSimFnc(bool isPSIM1Prensent, bool isPSIM2Prensent)
+{
+    if (notifyRebootDetectSim_ != nullptr) {
+        notifyRebootDetectSim_(isPSIM1Prensent, isPSIM2Prensent);
+    }
+}
+
 #define TELEPHONY_EXT_WRAPPER ::OHOS::DelayedRefSingleton<TelephonyExtWrapper>::GetInstance()
 }  // namespace Telephony
 }  // namespace OHOS

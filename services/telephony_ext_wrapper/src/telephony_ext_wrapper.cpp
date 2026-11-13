@@ -60,6 +60,7 @@ void TelephonyExtWrapper::InitTelephonyExtWrapper()
     InitTelephonyExtWrapperForVSim();
     InitTelephonyExtWrapperForOpkeyVersion();
     InitTelephonyExtWrapperForOpnameVersion();
+    InitTelephonyExtWrapperForSense();
     TELEPHONY_LOGI("telephony ext wrapper init success");
 }
 
@@ -144,17 +145,17 @@ void TelephonyExtWrapper::InitTelephonyExtWrapperForNetWork1()
     if (processCellScanNetwork_ == nullptr) {
         TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
-    getManualNetworkSearchState_ = (GetManualNetworkSearchState)dlsym(telephonyExtWrapperHandle_,
-        "GetManualNetworkSearchState");
-    if (getManualNetworkSearchState_ == nullptr) {
-        TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
-    }
     registryCoreNotify_ = (RegistryCoreNotify)dlsym(telephonyExtWrapperHandle_, "RegistryCoreNotify");
     if (registryCoreNotify_ == nullptr) {
         TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
     unRegistryCoreNotify_ = (UnRegistryCoreNotify)dlsym(telephonyExtWrapperHandle_, "UnRegistryCoreNotify");
     if (unRegistryCoreNotify_ == nullptr) {
+        TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
+    }
+    savePreferredNetworkValue_ = (SavePreferredNetworkValue)dlsym(telephonyExtWrapperHandle_,
+        "SavePreferredNetworkValue");
+    if (savePreferredNetworkValue_ == nullptr) {
         TELEPHONY_LOGE("telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
 }
@@ -280,11 +281,19 @@ void TelephonyExtWrapper::InitTelephonyExtWrapperForSim()
         reinterpret_cast<ReportEventToChrFunc>(dlsym(telephonyExtWrapperHandle_, "ReportEventToChr"));
     getRealSimCountExt_ =
         reinterpret_cast<GetRealSimCountExtFunc>(dlsym(telephonyExtWrapperHandle_, "GetRealSimCountExt"));
+    swapM0M2SimCards_ =
+        reinterpret_cast<SwapM0M2SimCardsFunc>(dlsym(telephonyExtWrapperHandle_, "SwapM0M2SimCards"));
+    notifyRebootDetectSim_ = (NotifyRebootDetectSim)dlsym(telephonyExtWrapperHandle_, "NotifyRebootDetectSim");
+    swapTwoModemSimCards_ =
+        reinterpret_cast<SwapTwoModemSimCardsFunc>(dlsym(telephonyExtWrapperHandle_, "SwapTwoModemSimCards"));
+    if (swapTwoModemSimCards_ == nullptr) {
+        TELEPHONY_LOGE("[SIM] SwapTwoModemSimCards symbol failed, error: %{public}s", dlerror());
+    }
     bool hasFuncNull = (createIccFileExt_ == nullptr || getRoamingBrokerNumeric_ == nullptr || initBip_ == nullptr ||
         getRoamingBrokerImsi_ == nullptr || sendEvent_ == nullptr ||
         updateHotPlugCardState_ == nullptr || cacheAssetPinForUpgrade_ == nullptr ||
         getStkBundleNameFunc_ == nullptr || sendSimChgTypeInfo_ == nullptr || reportEventToChr_ == nullptr ||
-        getRealSimCountExt_ == nullptr);
+        getRealSimCountExt_ == nullptr || swapM0M2SimCards_ == nullptr || notifyRebootDetectSim_ == nullptr);
     if (hasFuncNull) {
         TELEPHONY_LOGE("[SIM]telephony ext wrapper symbol failed, error: %{public}s", dlerror());
     }
@@ -298,6 +307,11 @@ void TelephonyExtWrapper::InitTelephonyExtWrapperForSim1()
     bool hasFuncNull = setActiveSim_ == nullptr;
     if (hasFuncNull) {
         TELEPHONY_LOGE("[SIM]telephony ext wrapper symbol failed, error: %{public}s", dlerror());
+    }
+    getSimLabelIndexFromLsiCfg_ =
+        (GetSimLabelIndexFromLsiCfgFunc)dlsym(telephonyExtWrapperHandle_, "GetSimLabelIndexFromLsiCfg");
+    if (getSimLabelIndexFromLsiCfg_ == nullptr) {
+        TELEPHONY_LOGE("[SIM] GetSimLabelIndexFromLsiCfg symbol failed, error: %{public}s", dlerror());
     }
 }
 
@@ -381,14 +395,6 @@ void TelephonyExtWrapper::ProcessCellScanNetworkFunc(int32_t slotId, bool isStar
     }
 }
 
-bool TelephonyExtWrapper::GetManualNetworkSearchStateFunc()
-{
-    if (getManualNetworkSearchState_ != nullptr) {
-        return getManualNetworkSearchState_();
-    }
-    return false;
-}
-
 void TelephonyExtWrapper::RegistryCoreNotifyFunc(int32_t slotId,
     const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
@@ -426,6 +432,58 @@ bool TelephonyExtWrapper::GetResetActiveFlag(int32_t slotId, bool &isActive)
         return getResetActiveFlag_(slotId, isActive);
     }
     return false;
+}
+
+void TelephonyExtWrapper::SavePreferredNetworkValueFunc(int32_t slotId, int32_t networkMode)
+{
+    if (savePreferredNetworkValue_ != nullptr) {
+        savePreferredNetworkValue_(slotId, networkMode);
+    }
+}
+int32_t TelephonyExtWrapper::SwapM0M2SimCards(int32_t slotId)
+{
+    if (swapM0M2SimCards_ != nullptr) {
+        return swapM0M2SimCards_(slotId);
+    }
+    return -1;
+}
+
+int32_t TelephonyExtWrapper::SwapTwoModemSimCards(int32_t slotId)
+{
+    if (swapTwoModemSimCards_ != nullptr) {
+        return swapTwoModemSimCards_(slotId);
+    }
+    return -1;
+}
+
+bool TelephonyExtWrapper::GetSimLabelIndexFromLsiCfg(int32_t slotId, int32_t &simLabelindex)
+{
+    if (getSimLabelIndexFromLsiCfg_ != nullptr) {
+        return getSimLabelIndexFromLsiCfg_(slotId, simLabelindex);
+    }
+    return false;
+}
+
+void TelephonyExtWrapper::InitTelephonyExtWrapperForSense()
+{
+    startHiddenCameraDetectionExt_ = reinterpret_cast<StartHiddenCameraDetectionExtFunc>(
+        dlsym(telephonyExtWrapperHandle_, "StartHiddenCameraDetectionExt"));
+    if (startHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("StartHiddenCameraDetectionExt dlsym failed, error: %{public}s", dlerror());
+        return;
+    }
+    stopHiddenCameraDetectionExt_ = reinterpret_cast<StopHiddenCameraDetectionExtFunc>(
+        dlsym(telephonyExtWrapperHandle_, "StopHiddenCameraDetectionExt"));
+    if (stopHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("StopHiddenCameraDetectionExt dlsym failed, error: %{public}s", dlerror());
+        return;
+    }
+    keepHiddenCameraDetectionExt_ = reinterpret_cast<KeepHiddenCameraDetectionExtFunc>(
+        dlsym(telephonyExtWrapperHandle_, "KeepHiddenCameraDetectionExt"));
+    if (keepHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetectionExt dlsym failed, error: %{public}s", dlerror());
+        return;
+    }
 }
 } // namespace Telephony
 } // namespace OHOS

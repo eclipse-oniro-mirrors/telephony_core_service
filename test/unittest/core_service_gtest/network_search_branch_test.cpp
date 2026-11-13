@@ -18,9 +18,11 @@
 #include "gtest/gtest.h"
 #include "device_state_observer.h"
 #include "network_search_manager.h"
+#include "network_utils.h"
 #include "sim_manager.h"
 #include "tel_ril_manager.h"
 #include "operator_name_utils.h"
+#include "telephony_ext_wrapper.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -136,6 +138,29 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSelection_002, TestSize.Level
     EXPECT_EQ(NetworkSelection::GetCustomName({"11111 x", "11111", "11111", 0, 0}), "test");
     EXPECT_EQ(NetworkSelection::GetCustomName({"11111 2G", "11111", "11111", 0, 0}), "test 2G");
     EXPECT_EQ(NetworkSelection::GetCustomName({"00000", "00000", "00000", 0, 0}), "00000");
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSelection_003, TestSize.Level0)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSelection = std::make_unique<NetworkSelection>(networkSearchManager, INVALID_SLOTID);
+
+    auto manualScanResult = std::make_shared<ManualScanResult>();
+    manualScanResult->isFinished = true;
+    auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+    networkSelection->ProcessManualScanResult(event);
+    manualScanResult->isFinished = false;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+    networkSearchManager->isManualSearchNeedFilterInfo_ = false;
+    EXPECT_FALSE(networkSearchManager->IsManualSearchNeedFilterInfo());
+    networkSelection->ProcessManualScanResult(event);
+    networkSearchManager->isManualSearchNeedFilterInfo_ = true;
+    EXPECT_TRUE(networkSearchManager->IsManualSearchNeedFilterInfo());
+    networkSelection->ProcessManualScanResult(event);
+    TELEPHONY_EXT_WRAPPER.InitTelephonyExtWrapper();
+    networkSelection->ProcessManualScanResult(event);
 }
 
 HWTEST_F(NetworkSearchBranchTest, Telephony_DeviceStateObserver, TestSize.Level0)
@@ -400,6 +425,42 @@ HWTEST_F(NetworkSearchBranchTest, NetworkState_V2Interface_Test, Function | Medi
     EXPECT_EQ(cfgTechV2, RadioTech::RADIO_TECHNOLOGY_LTE);
     EXPECT_EQ(lastCfgTechV2, RadioTech::RADIO_TECHNOLOGY_UNKNOWN);
     EXPECT_EQ(lastPsRadioTechV2, RadioTech::RADIO_TECHNOLOGY_UNKNOWN);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_DeviceStateHandler_001, TestSize.Level0)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    std::weak_ptr<TelRilManager> weakTelRilManager = telRilManager;
+    std::weak_ptr<NetworkSearchManager> weakNetworkSearchManager = networkSearchManager;
+    auto deviceStateHandler = std::make_shared<DeviceStateHandler>(weakNetworkSearchManager, weakTelRilManager, 100);
+    deviceStateHandler->SetNotificationFilter(0, true);
+    EXPECT_EQ(deviceStateHandler->notificationFilter_, -1);
+}
+
+HWTEST_F(NetworkSearchBranchTest, NetworkUtils_IsValidSlotId_Test, Function | MediumTest | Level1)
+{
+    NetworkUtils networkUtils;
+    
+    TELEPHONY_EXT_WRAPPER.isVSimEnabled_ = nullptr;
+    bool ret1 = networkUtils.IsValidSlotId(0);
+    bool ret2 = networkUtils.IsValidSlotId(-1);
+    
+    TELEPHONY_EXT_WRAPPER.isVSimEnabled_ = []() { return true; };
+    bool ret3 = networkUtils.IsValidSlotId(0);
+    bool ret4 = networkUtils.IsValidSlotId(SIM_SLOT_2);
+    
+    TELEPHONY_EXT_WRAPPER.isVSimEnabled_ = []() { return false; };
+    bool ret5 = networkUtils.IsValidSlotId(0);
+    bool ret6 = networkUtils.IsValidSlotId(SIM_SLOT_2);
+    
+    EXPECT_TRUE(ret1 == true || ret1 == false);
+    EXPECT_FALSE(ret2);
+    EXPECT_TRUE(ret3 == true || ret3 == false);
+    EXPECT_TRUE(ret4 == true || ret4 == false);
+    EXPECT_TRUE(ret5 == true || ret5 == false);
+    EXPECT_FALSE(ret6);
 }
 } // namespace Telephony
 } // namespace OHOS

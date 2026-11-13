@@ -19,10 +19,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <list>
+#include <ffrt.h>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <vector>
+#include <ffrt.h>
 
 #include "i_sim_manager.h"
 #include "i_tel_ril_manager.h"
@@ -157,6 +158,7 @@ public:
     void UpdateSimStateToStateRegistry();
     int32_t SetInitPrimarySlotReady(bool isReady);
     int32_t GetInitPrimarySlotReady(bool& isReady);
+    void SetSpecifiedIccidBySlotId(std::string &iccid);
     inline void RemoveMatchSimTimeoutTimer()
     {
         RemoveEvent(EVENT_MATCH_SIM_TIMEOUT);
@@ -183,7 +185,8 @@ private:
     void GetSetLockResult(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &event);
     void GetUnlockResult(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &event);
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event);
-    void ProcessIccCardState(IccState &ar, int32_t slotId);
+    void ProcessIccCardState(IccState &ar, int32_t slotId, bool modemInitDone);
+    void HandleSimAbsent(int32_t slotId);
     void UpdateAppInfo(IccState &ar, int32_t slotId);
     bool PublishSimStateEvent(std::string event, int32_t eventCode, std::string eventData);
     void SimStateEscape(int32_t simState, int32_t slotId, LockReason &reason);
@@ -205,6 +208,8 @@ private:
     void UpdateEsimOSVersion(int32_t slotId);
 #endif
     void UpdateSimStateToStateRegistry(int32_t slotId, LockReason reason);
+    bool IsSupportedEsim();
+    bool IsEsim();
 
 private:
     static const std::map<uint32_t, Func> memberFuncMap_;
@@ -225,10 +230,13 @@ private:
     std::weak_ptr<IOperatorConfigHisysevent> operatorConfigHisysevent_{};
     std::string iccid_ = "";
     std::string oldIccid_ = "";
+    std::string specifiedIccid_ = "";
     int32_t esimSwitchState_ = 0;
     bool needReupdate_ = false;
     bool isInSenseSwitchPhase_ = false;
     bool isInitPrimarySlotReady = false;
+    ffrt::shared_mutex simStateInitMutex_;
+    ffrt::shared_mutex specifiedIccidMutex_;
 };
 } // namespace Telephony
 } // namespace OHOS

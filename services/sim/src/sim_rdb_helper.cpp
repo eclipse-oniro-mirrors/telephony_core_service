@@ -19,9 +19,14 @@
 #include "telephony_errors.h"
 #include "telephony_ext_wrapper.h"
 #include "telephony_types.h"
+#include "tel_profile_util.h"
 
 namespace OHOS {
 namespace Telephony {
+#undef TELEPHONY_LOG_TAG
+#define TELEPHONY_LOG_TAG "SimRdbHelper"
+const std::string MAINTENANCE_MODE_KEY = "maintenancemode";
+
 SimRdbHelper::SimRdbHelper() {}
 
 SimRdbHelper::~SimRdbHelper() {}
@@ -400,6 +405,26 @@ void SimRdbHelper::SaveDataToBean(std::shared_ptr<DataShare::DataShareResultSet>
     result->GetInt(index, simBean.simLabelIndex);
     result->GetColumnIndex(SimData::OPERATOR_NAME, index);
     result->GetString(index, simBean.operatorName);
+    SaveDataToBeanEx(result, simBean);
+}
+
+void SimRdbHelper::SaveDataToBeanEx(std::shared_ptr<DataShare::DataShareResultSet> result, SimRdbInfo &simBean)
+{
+    int index = 0;
+    result->GetColumnIndex(SimData::PHY_CARD, index);
+    result->GetInt(index, simBean.phyCard);
+    result->GetColumnIndex(SimData::LSI, index);
+    result->GetInt(index, simBean.lsi);
+    result->GetColumnIndex(SimData::MNC_LEN, index);
+    result->GetInt(index, simBean.mncLen);
+    result->GetColumnIndex(SimData::GID1, index);
+    result->GetString(index, simBean.gid1);
+    result->GetColumnIndex(SimData::GID2, index);
+    result->GetString(index, simBean.gid2);
+    result->GetColumnIndex(SimData::SPN, index);
+    result->GetString(index, simBean.spn);
+    result->GetColumnIndex(SimData::EHPLMN, index);
+    result->GetString(index, simBean.ehplmn);
 }
 
 int32_t SimRdbHelper::QueryDataByIccId(std::string iccId, SimRdbInfo &simBean)
@@ -554,6 +579,22 @@ int32_t SimRdbHelper::ForgetAllData()
     TELEPHONY_LOGI("ForgetAllData result:%{public}d", result);
     dataShareHelper->Release();
     return result;
+}
+
+bool SimRdbHelper::IsMaintenanceMode()
+{
+    std::string isMaintenancemode = OHOS::system::GetParameter("persist.hiviewcare.maintenancemode", "false");
+    auto telProfileUtil = DelayedSingleton<TelProfileUtil>::GetInstance();
+    if (isMaintenancemode == "true") {
+        telProfileUtil->SaveString(MAINTENANCE_MODE_KEY, "true");
+        return true;
+    }
+    if (telProfileUtil->ObtainString(MAINTENANCE_MODE_KEY, "false") == "true") {
+        telProfileUtil->SaveString(MAINTENANCE_MODE_KEY, "false");
+        return true;
+    }
+    telProfileUtil->SaveString(MAINTENANCE_MODE_KEY, isMaintenancemode);
+    return false;
 }
 
 int32_t SimRdbHelper::ForgetAllData(int32_t slotId, bool isNeedUpdateSimLabel, bool isUpdateActiveState)

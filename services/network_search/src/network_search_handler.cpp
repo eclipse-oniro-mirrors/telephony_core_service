@@ -32,9 +32,9 @@
 
 namespace OHOS {
 namespace Telephony {
-std::mutex NetworkSearchManager::ctx_;
+ffrt::mutex NetworkSearchManager::ctx_;
 bool NetworkSearchManager::ssbResponseReady_ = false;
-std::condition_variable NetworkSearchManager::cv_;
+ffrt::condition_variable NetworkSearchManager::cv_;
 static const int32_t REQ_INTERVAL = 30;
 const int32_t SATELLITE_STATUS_ON = 1;
 const size_t MCC_LEN = 3;
@@ -215,6 +215,10 @@ const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandl
     { SettingEventCode::MSG_AUTO_AIRPLANE_MODE,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
             handler->AirplaneModeChange(event);
+        } },
+    { RadioEvent::RADIO_MANUAL_GET_PLMN_LIST_RESULT,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->ManualGetPlmnListResult(event);
         } },
     { RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
@@ -707,15 +711,15 @@ void NetworkSearchHandler::RadioRilDataRegState(const AppExecFwk::InnerEvent::Po
         return;
     }
     auto networkSearchManager = networkSearchManager_.lock();
-    if (networkSearchManager == nullptr ||
-        networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
-        TELEPHONY_LOGI("radio is power off, no need update data reg state");
+    if (networkSearchManager == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler nsm is nullptr");
         return;
     }
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     psRegStatusResultInfo_ = event->GetSharedObject<PsRegStatusResultInfo>();
     if (psRegStatusResultInfo_ == nullptr) {
         TELEPHONY_LOGE("psRegStatusResult is nullptr slotId:%{public}d", slotId_);
+        HandleResponseError(event);
         return;
     }
     if (psRegStatusResultInfo_->flag != networkSearchManager->GetSerialNum(slotId_)) {
@@ -723,12 +727,15 @@ void NetworkSearchHandler::RadioRilDataRegState(const AppExecFwk::InnerEvent::Po
         return;
     }
     networkSearchManager->decMsgNum(slotId_);
+    if (networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
+        TELEPHONY_LOGI("radio is power off, no need update data reg state");
+        return;
+    }
     TelRilRegStatus regStatus = psRegStatusResultInfo_->regStatus;
     bool isEmergency = (regStatus == TelRilRegStatus::REG_MT_EMERGENCY) && isCsCapable_;
     if (networkSearchManager->CheckIsNeedNotify(slotId_) || isEmergency) {
         UpdateNetworkState();
     }
-    TELEPHONY_LOGD("NetworkSearchHandler::RadioRilDataRegState slotId:%{public}d", slotId_);
 }
 
 void NetworkSearchHandler::RadioRilVoiceRegState(const AppExecFwk::InnerEvent::Pointer &event)
@@ -738,15 +745,15 @@ void NetworkSearchHandler::RadioRilVoiceRegState(const AppExecFwk::InnerEvent::P
         return;
     }
     auto networkSearchManager = networkSearchManager_.lock();
-    if (networkSearchManager == nullptr ||
-        networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
-        TELEPHONY_LOGI("radio is power off, no need update voice reg state");
+    if (networkSearchManager == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler nsm is nullptr");
         return;
     }
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     csRegStatusInfo_ = event->GetSharedObject<CsRegStatusInfo>();
     if (csRegStatusInfo_ == nullptr) {
         TELEPHONY_LOGE("csRegStatusResult is nullptr slotId:%{public}d", slotId_);
+        HandleResponseError(event);
         return;
     }
     if (csRegStatusInfo_->flag != networkSearchManager->GetSerialNum(slotId_)) {
@@ -754,6 +761,10 @@ void NetworkSearchHandler::RadioRilVoiceRegState(const AppExecFwk::InnerEvent::P
         return;
     }
     networkSearchManager->decMsgNum(slotId_);
+    if (networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
+        TELEPHONY_LOGI("radio is power off, no need update voice reg state");
+        return;
+    }
     TelRilRegStatus regStatus = csRegStatusInfo_->regStatus;
     bool isEmergency = (regStatus == TelRilRegStatus::REG_MT_EMERGENCY) && isCsCapable_;
     if (networkSearchManager->CheckIsNeedNotify(slotId_) || isEmergency) {
@@ -784,6 +795,25 @@ void NetworkSearchHandler::RadioSignalStrength(const AppExecFwk::InnerEvent::Poi
     TELEPHONY_LOGD("NetworkSearchHandler::RadioSignalStrength slotId:%{public}d", slotId_);
 }
 
+void NetworkSearchHandler::HandleResponseError(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    auto respInfo = event->GetSharedObject<RadioResponseInfo>();
+    if (respInfo == nullptr) {
+        return;
+    }
+    auto networkSearchManager = networkSearchManager_.lock();
+    if (static_cast<int64_t>(respInfo->flag) != networkSearchManager->GetSerialNum(slotId_)) {
+        TELEPHONY_LOGI("Aborting outdated error response slotId:%{public}d", slotId_);
+        return;
+    }
+    TELEPHONY_LOGE("Error response slotId:%{public}d error:%{public}d",
+        slotId_, static_cast<int32_t>(respInfo->error));
+    networkSearchManager->decMsgNum(slotId_);
+    if (networkSearchManager->CheckIsNeedNotify(slotId_)) {
+        UpdateNetworkState();
+    }
+}
+
 void NetworkSearchHandler::RadioRilOperator(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
@@ -791,24 +821,28 @@ void NetworkSearchHandler::RadioRilOperator(const AppExecFwk::InnerEvent::Pointe
         return;
     }
     auto networkSearchManager = networkSearchManager_.lock();
-    if (networkSearchManager == nullptr ||
-        networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
-        TELEPHONY_LOGI("radio is power off, no need update operator info");
+    if (networkSearchManager == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler nsm is nullptr");
         return;
     }
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     operatorInfoResult_ = event->GetSharedObject<OperatorInfoResult>();
     if (operatorInfoResult_ == nullptr) {
         TELEPHONY_LOGE("operatorInfoResult is nullptr slotId:%{public}d", slotId_);
+        HandleResponseError(event);
         return;
     }
-    if (operatorInfoResult_->flag == networkSearchManager->GetSerialNum(slotId_)) {
-        networkSearchManager->decMsgNum(slotId_);
-        if (networkSearchManager->CheckIsNeedNotify(slotId_)) {
-            UpdateNetworkState();
-        }
-    } else {
+    if (operatorInfoResult_->flag != networkSearchManager->GetSerialNum(slotId_)) {
         TELEPHONY_LOGI("Aborting outdated operator info event slotId:%{public}d", slotId_);
+        return;
+    }
+    networkSearchManager->decMsgNum(slotId_);
+    if (networkSearchManager->GetRadioState(slotId_) == static_cast<int>(ModemPowerState::CORE_SERVICE_POWER_OFF)) {
+        TELEPHONY_LOGI("radio is power off, no need update operator info");
+        return;
+    }
+    if (networkSearchManager->CheckIsNeedNotify(slotId_)) {
+        UpdateNetworkState();
     }
     TELEPHONY_LOGD("NetworkSearchHandler::RadioRilOperator slotId:%{public}d", slotId_);
 }
@@ -1164,7 +1198,6 @@ void NetworkSearchHandler::RadioGetImei(const AppExecFwk::InnerEvent::Pointer &e
         TELEPHONY_LOGE("NetworkSearchHandler::RadioGetImei event is nullptr!");
         return;
     }
-    TELEPHONY_LOGD("NetworkSearchHandler::RadioGetImei start slotId:%{public}d", slotId_);
     if (radioInfo_ != nullptr) {
         radioInfo_->ProcessGetImei(event);
     } else {
@@ -1520,7 +1553,7 @@ void NetworkSearchHandler::GetNrSsbIdResponse(const AppExecFwk::InnerEvent::Poin
 
 void NetworkSearchHandler::SyncGetSsbInfoResponse()
 {
-    std::unique_lock<std::mutex> lck(NetworkSearchManager::ctx_);
+    std::unique_lock<ffrt::mutex> lck(NetworkSearchManager::ctx_);
     NetworkSearchManager::ssbResponseReady_ = true;
     TELEPHONY_LOGD("ssbResponseReady_ = %{public}d", NetworkSearchManager::ssbResponseReady_);
     NetworkSearchManager::cv_.notify_one();
@@ -1618,7 +1651,7 @@ bool NetworkSearchHandler::CheckRegistrationState(const std::shared_ptr<NetworkS
         TELEPHONY_LOGE("NetworkSearchHandler::CheckRegistrationState manager is nullptr!");
         return false;
     }
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT_MD; slotId++) {
         if (networkSearchManager->GetCsRegState(slotId) ==
             static_cast<int32_t>(RegServiceState::REG_STATE_IN_SERVICE) ||
             networkSearchManager->GetPsRegState(slotId) ==
@@ -1746,20 +1779,6 @@ void NetworkSearchHandler::ConfigEmcRescueStatusDelay(const AppExecFwk::InnerEve
     DelayedSingleton<EmcRescueModeControl>::GetInstance()->DisableEmcRescueInner();
 }
 
-void NetworkSearchHandler::ManualScanStateChanged(const AppExecFwk::InnerEvent::Pointer &event)
-{
-    if (event == nullptr) {
-        TELEPHONY_LOGE("NetworkSearchHandler::ManualScanStateChanged event is nullptr!");
-        return;
-    }
-
-    if (networkSelection_ == nullptr) {
-        TELEPHONY_LOGE("ManualScanStateChanged NetworkSelection is nullptr!");
-        return;
-    }
-    networkSelection_->ProcessManualScanResult(event);
-}
-
 void NetworkSearchHandler::DelayEnableEmcRescueBoot(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
@@ -1786,6 +1805,37 @@ void NetworkSearchHandler::GetEmcRescueCallsResponse(const AppExecFwk::InnerEven
 void NetworkSearchHandler::OnRilAdapterHostDied(const AppExecFwk::InnerEvent::Pointer &event)
 {
     DelayedSingleton<EmcRescueModeControl>::GetInstance()->HandleRilAdapterDied(slotId_);
+}
+
+void NetworkSearchHandler::ManualGetPlmnListResult(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::ManualGetPlmnListResult event is nullptr!");
+        return;
+    }
+    auto manualScanResult = std::make_shared<ManualScanResult>();
+    manualScanResult->isFinished = true;
+    std::shared_ptr<AvailableNetworkList> info = event->GetSharedObject<AvailableNetworkList>();
+    if (info == nullptr) {
+        TELEPHONY_LOGE("ManualGetPlmnListResult info is nullptr slotId:%{public}d", slotId_);
+    } else {
+        manualScanResult->availableNetworkInfo = info->availableNetworkInfo;
+    }
+    auto result = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_MANUAL_SEARCH_PLMN_LIST, manualScanResult);
+    this->SendEvent(result);
+}
+
+void NetworkSearchHandler::ManualScanStateChanged(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (event == nullptr) {
+        TELEPHONY_LOGE("NetworkSearchHandler::ManualScanStateChanged event is nullptr!");
+        return;
+    }
+    if (networkSelection_ == nullptr) {
+        TELEPHONY_LOGE("ManualScanStateChanged NetworkSelection is nullptr!");
+        return;
+    }
+    networkSelection_->ProcessManualScanResult(event);
 }
 
 void NetworkSearchHandler::SetCellRequestMinInterval(uint32_t minInterval)

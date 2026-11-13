@@ -20,7 +20,7 @@
 #include <cstring>
 #include <locale>
 #include <memory>
-#include <unordered_map>
+#include <map>
 #include <vector>
 
 #include "core_service_errors.h"
@@ -31,6 +31,7 @@
 namespace OHOS {
 namespace Telephony {
 static constexpr int32_t MAX_TEXT_LENGTH = 4096;
+static constexpr uint32_t MAX_ARRAY_LENGTH = 256;
 static constexpr const char *JS_ERROR_TELEPHONY_PERMISSION_DENIED_STRING = "Permission denied.";
 static constexpr const char *JS_ERROR_ILLEGAL_USE_OF_SYSTEM_API_STRING = "Non-system applications use system APIs.";
 static constexpr const char *JS_ERROR_TELEPHONY_INVALID_INPUT_PARAMETER_STRING =
@@ -63,9 +64,12 @@ static constexpr const char *JS_ERROR_TELEPHONY_DIAL_IS_BUSY_STRING =
 static constexpr const char *JS_ERROR_ESIM_SUCCESS_STRING = "Success.";
 static constexpr const char *JS_ERROR_ESIM_SERVICE_ERROR_STRING = "Service connection failed.";
 static constexpr const char *JS_ERROR_ESIM_SYSTEM_ERROR_STRING = "System internal error.";
+static constexpr const char *JS_ERROR_CALL_UT_INVALID_INPUT_CALL_NUMBER_STRING = "Invalid input call number.";
+static constexpr const char *JS_ERROR_CALL_UT_OPERATION_TOO_FREQUENT_STRING = "Operation too frequent.";
 constexpr int16_t ONLY_ONE_VALUE = 1;
 constexpr int16_t TWO_VALUE_LIMIT = 2;
-static std::unordered_map<int32_t, const char *> errorMap_ = {
+
+static std::map<int32_t, const char *> errorMap_ = {
     { JsErrorCode::JS_ERROR_TELEPHONY_PERMISSION_DENIED, JS_ERROR_TELEPHONY_PERMISSION_DENIED_STRING },
     { JsErrorCode::JS_ERROR_ILLEGAL_USE_OF_SYSTEM_API, JS_ERROR_ILLEGAL_USE_OF_SYSTEM_API_STRING },
     { JsErrorCode::JS_ERROR_TELEPHONY_INVALID_INPUT_PARAMETER, JS_ERROR_TELEPHONY_INVALID_INPUT_PARAMETER_STRING },
@@ -100,6 +104,8 @@ static std::unordered_map<int32_t, const char *> errorMap_ = {
     { JsErrorCode::JS_ERROR_STATE_REGISTRY_SERVICE_ERROR, JS_ERROR_TELEPHONY_SERVICE_ERROR_STRING },
     { JsErrorCode::JS_ERROR_STATE_REGISTRY_SYSTEM_ERROR, JS_ERROR_TELEPHONY_SYSTEM_ERROR_STRING },
     { JsErrorCode::JS_ERROR_STATE_REGISTRY_UNKNOW_ERROR, JS_ERROR_TELEPHONY_UNKNOW_ERROR_STRING },
+    { JsErrorCode::JS_ERROR_CALL_UT_INVALID_INPUT_CALL_NUMBER, JS_ERROR_CALL_UT_INVALID_INPUT_CALL_NUMBER_STRING },
+    { JsErrorCode::JS_ERROR_CALL_UT_OPERATION_TOO_FREQUENT, JS_ERROR_CALL_UT_OPERATION_TOO_FREQUENT_STRING },
 };
 const std::string ERROR_STRING = "error";
 const std::u16string ERROR_USTRING = u"error";
@@ -291,22 +297,27 @@ std::string NapiUtil::Get64StringFromValue(napi_env env, napi_value value)
 void NapiUtil::ConvertToArrayFromValue(napi_env env, napi_value arrayValue, std::vector<int32_t>& result)
 {
     result.clear();
-    bool isArray;
-    napi_is_array(env, arrayValue, &isArray);
+    bool isArray = false;
+    NAPI_CALL_RETURN_VOID(env, napi_is_array(env, arrayValue, &isArray));
 
     if (!isArray) {
         ThrowParameterError(env);
         return;
     }
 
-    uint32_t length;
-    napi_get_array_length(env, arrayValue, &length);
+    uint32_t length = 0;
+    NAPI_CALL_RETURN_VOID(env, napi_get_array_length(env, arrayValue, &length));
+    if (length > MAX_ARRAY_LENGTH) {
+        result.clear();
+        ThrowParameterError(env);
+        return;
+    }
     result.resize(length);
 
     for (uint32_t i = 0; i < length; i++) {
-        napi_value element;
-        napi_get_element(env, arrayValue, i, &element);
-        int32_t value;
+        napi_value element = nullptr;
+        NAPI_CALL_RETURN_VOID(env, napi_get_element(env, arrayValue, i, &element));
+        int32_t value = 0;
         napi_status status = napi_get_value_int32(env, element, &value);
         if (status != napi_ok) {
             result.clear();
@@ -1008,6 +1019,12 @@ bool NapiUtil::CreateSupplementServiceCallErrorMessageForJs(int32_t errorCode, J
             break;
         case TELEPHONY_CALL_ERR_UT_NO_CONNECTION:
             jsErrorCode = JS_ERROR_CALL_UT_NO_CONNECTION;
+            break;
+        case TELEPHONY_CALL_ERR_INVALID_INPUT_CALL_NUMBER:
+            jsErrorCode = JS_ERROR_CALL_UT_INVALID_INPUT_CALL_NUMBER;
+            break;
+        case TELEPHONY_CALL_ERR_OPERATION_TOO_FREQUENT:
+            jsErrorCode = JS_ERROR_CALL_UT_OPERATION_TOO_FREQUENT;
             break;
         default:
             flag = false;

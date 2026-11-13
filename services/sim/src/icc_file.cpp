@@ -36,7 +36,6 @@ constexpr int32_t OPKEY_VMSG_LENTH = 3;
 constexpr int32_t VMSG_SLOTID_INDEX = 0;
 constexpr int32_t VMSG_OPKEY_INDEX = 1;
 constexpr int32_t VMSG_OPNAME_INDEX = 2;
-std::unique_ptr<ObserverHandler> IccFile::filesFetchedObser_ = nullptr;
 constexpr const char *IS_UPDATE_OPERATORCONFIG = "telephony.is_update_operatorconfig";
 constexpr const char *IS_BLOCK_LOAD_OPERATORCONFIG = "telephony.is_block_load_operatorconfig";
 IccFile::IccFile(const std::string &name, std::shared_ptr<SimStateManager> simStateManager)
@@ -118,13 +117,13 @@ void IccFile::SetVoiceMailByOperator(std::string spn)
         return;
     }
     if (voiceMailConfig_->ContainsCarrier(spn)) {
-        std::unique_lock<std::shared_mutex> lock(voiceMailMutex_);
+        std::unique_lock<ffrt::shared_mutex> lock(voiceMailMutex_);
         isVoiceMailFixed_ = voiceMailConfig_->GetVoiceMailFixed(spn);
         voiceMailNum_ = voiceMailConfig_->GetVoiceMailNumber(spn);
         voiceMailTag_ = voiceMailConfig_->GetVoiceMailTag(spn);
     } else {
         TELEPHONY_LOGI("IccFile::SetVoiceMailByOperator, ContainsCarrier fail.");
-        std::unique_lock<std::shared_mutex> lock(voiceMailMutex_);
+        std::unique_lock<ffrt::shared_mutex> lock(voiceMailMutex_);
         isVoiceMailFixed_ = false;
     }
 }
@@ -791,7 +790,7 @@ bool IccFile::HasSimCard()
 
 void IccFile::ResetVoiceMailVariable()
 {
-    std::unique_lock<std::shared_mutex> lock(voiceMailMutex_);
+    std::unique_lock<ffrt::shared_mutex> lock(voiceMailMutex_);
     isVoiceMailFixed_ = false;
     voiceMailNum_ = "";
     voiceMailTag_ = "";
@@ -898,6 +897,10 @@ void IccFile::OnOpkeyLoad(const std::string opkey, const std::string opName)
 
 bool IccFile::ExecutOriginalSimIoRequest(int32_t fileId, int fileIdDone)
 {
+    if (fileController_ == nullptr) {
+        TELEPHONY_LOGE("ExecutOriginalSimIoRequest fileController_ is null");
+        return false;
+    }
     AppExecFwk::InnerEvent::Pointer event = BuildCallerInfo(fileIdDone);
     fileController_->ObtainBinaryFile(fileId, event);
     return true;

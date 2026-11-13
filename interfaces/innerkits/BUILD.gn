@@ -10,6 +10,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import("//build/config/components/idl_tool/idl.gni")
 import("//build/ohos.gni")
 import("../../../core_service/telephony_core_service.gni")
@@ -74,6 +75,7 @@ ohos_shared_library("tel_core_service_api") {
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/core_manager_inner.cpp",
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/core_service_client.cpp",
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/core_service_proxy.cpp",
+    "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/hidden_camera_detection_callback_stub.cpp",
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/i_network_search_callback_stub.cpp",
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/ims_reg_info_callback_stub.cpp",
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/emc_rescue_net_info_callback_stub.cpp",
@@ -91,13 +93,13 @@ ohos_shared_library("tel_core_service_api") {
     "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/telephony_state_registry_proxy.cpp",
     "$TELEPHONY_IMS_CORE_SERVICE_ROOT/src/ims_core_service_callback_proxy.cpp",
     "$TELEPHONY_IMS_CORE_SERVICE_ROOT/src/ims_core_service_proxy.cpp",
+    "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/downloadable_profile_parcel.cpp",
   ]
 
   if (core_service_support_esim) {
     sources += [
       "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/download_profile_config_info_parcel.cpp",
       "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/download_profile_result_parcel.cpp",
-      "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/downloadable_profile_parcel.cpp",
       "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/esim_service_client.cpp",
       "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/euicc_info_parcel.cpp",
       "$TELEPHONY_FRAMEWORKS_NATIVE_ROOT/src/get_downloadable_profiles_result_parcel.cpp",
@@ -127,6 +129,26 @@ ohos_shared_library("tel_core_service_api") {
     deps = [ ":esim_service_api" ]
   }
 
+  cflags_cc = [
+    "-Wunused",
+    "-Wunreachable-code",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-Os",
+    "-D_FORTIFY_SOURCE=2",
+    "-flto",
+    "-Wno-unused-but-set-variable",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+  ]
+ 
+  ldflags = [
+    "-flto",
+    "-Wl,--gc-sections",
+  ]
+
   external_deps = [
     "ability_base:configuration",
     "ability_base:want",
@@ -145,14 +167,17 @@ ohos_shared_library("tel_core_service_api") {
     "time_service:time_client",
   ]
 
+  if (defined(global_parts_info) &&
+    defined(global_parts_info.hiviewdfx_api_metrics)) {
+      external_deps += [
+        "api_metrics:histogrammanager",
+      ]
+    defines += [ "API_METRICS_SUPPORT" ]
+  }
+
   if (core_service_support_esim) {
     external_deps += [ "ipc:ipc_core" ]
   }
-
-  cflags_cc = [
-    "-O2",
-    "-D_FORTIFY_SOURCE=2",
-  ]
 
   innerapi_tags = [ "platformsdk" ]
   part_name = "core_service"

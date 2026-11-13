@@ -35,6 +35,7 @@ namespace {
 const int32_t FORMAT_IDX_SPN_CS = 0;
 const int32_t PNN_CUST_STRING_SIZE = 2;
 const int32_t OPL_CUST_STRING_SIZE = 4;
+const int32_t REAL_SIM_MAX_COUNT = 3;
 constexpr const char *CFG_DISPLAY_RULE_USE_ROAMING_FROM_NETWORK_STATE_BOOL =
     "persist.radio.cfg.display_rule_use_roaming_from_network_state";
 constexpr const char *TTS_SPEC_PLMN = "46004496";
@@ -113,6 +114,10 @@ void OperatorName::GsmOperatorInfo(const std::shared_ptr<OperatorInfoResult> ope
         numeric = operatorInfoResult->numeric;
         UpdateOperatorLongName(longName, numeric);
     }
+    TELEPHONY_LOGI(
+        "OperatorName::GsmOperatorInfo longName : %{public}s, shortName : %{public}s, numeric : %{public}s "
+        "slotId:%{public}d",
+        longName.c_str(), shortName.c_str(), numeric.c_str(), slotId_);
     if (networkSearchState_ != nullptr) {
         networkSearchState_->SetOperatorInfo(longName, shortName, numeric, DomainType::DOMAIN_TYPE_CS);
         networkSearchState_->SetOperatorInfo(longName, shortName, numeric, DomainType::DOMAIN_TYPE_PS);
@@ -205,17 +210,11 @@ void OperatorName::UpdatePlmn(RegServiceState regStatus, sptr<NetworkState> &net
             case RegServiceState::REG_STATE_NO_SERVICE:
             case RegServiceState::REG_STATE_EMERGENCY_ONLY:
             case RegServiceState::REG_STATE_SEARCH:
-                if (networkState->IsEmergency()) {
-                    ResourceUtils::Get().GetStringValueByName(ResourceUtils::EMERGENCY_CALLS_ONLY, params.plmn);
-                } else {
-                    ResourceUtils::Get().GetStringValueByName(ResourceUtils::OUT_OF_SERIVCE, params.plmn);
-                }
                 params.showPlmn = true;
                 break;
             case RegServiceState::REG_STATE_UNKNOWN:
             case RegServiceState::REG_STATE_POWER_OFF:
             default:
-                ResourceUtils::Get().GetStringValueByName(ResourceUtils::OUT_OF_SERIVCE, params.plmn);
                 params.showPlmn = true;
                 break;
         }
@@ -394,7 +393,10 @@ void OperatorName::PublishEvent(OperatorNameParams params, const RegServiceState
 
     CommonEventPublishInfo publishInfo;
     publishInfo.SetSticky(true);
-    bool publishResult = CommonEventManager::PublishCommonEvent(data, publishInfo, nullptr);
+    bool publishResult = true;
+    if (slotId_ < REAL_SIM_MAX_COUNT) {
+        publishResult = CommonEventManager::PublishCommonEvent(data, publishInfo, nullptr);
+    }
     if (TELEPHONY_EXT_WRAPPER.publishSpnInfoChangedExt_ != nullptr) {
         TELEPHONY_EXT_WRAPPER.publishSpnInfoChangedExt_(want);
     }

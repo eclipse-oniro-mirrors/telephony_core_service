@@ -18,7 +18,7 @@
 
 #include <any>
 #include <memory>
-#include <mutex>
+#include <ffrt.h>
 #include <string>
 #include <vector>
 
@@ -52,14 +52,16 @@ public:
     static std::shared_ptr<NetworkSearchCallbackInfo> FindNetworkSearchCallback(int64_t index);
     static bool RemoveCallbackFromMap(int64_t index);
     static bool AddNetworkSearchCallBack(int64_t index, std::shared_ptr<NetworkSearchCallbackInfo> &callback);
+    static bool IsValidSlotId(int32_t slotId);
 
     template<typename... Args>
     static std::string FormatString(const std::string &format, Args... args);
 
 private:
-    static std::unordered_map<int64_t, std::shared_ptr<NetworkSearchCallbackInfo>> networkSearchCacheMap_;
-    static std::mutex callbackMapMutex_;
-    static std::atomic<int64_t> callbackIndex64bit_;
+    static std::map<int64_t, std::shared_ptr<NetworkSearchCallbackInfo>> networkSearchCacheMap_;
+    static ffrt::mutex callbackMapMutex_;
+    static ffrt::mutex callbackIndexMutex_;
+    static int64_t callbackIndex64bit_;
     static const int64_t MIN_INDEX = 0x100; // 256
     static const int64_t MAX_INDEX = 0x7FFFFFFF;
 };

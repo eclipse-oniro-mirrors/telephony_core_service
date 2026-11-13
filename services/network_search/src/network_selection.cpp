@@ -175,31 +175,28 @@ void NetworkSelection::ProcessSetNetworkSelectionMode(const AppExecFwk::InnerEve
 void NetworkSelection::ProcessManualScanResult(const AppExecFwk::InnerEvent::Pointer &event) const
 {
     TELEPHONY_LOGI("NetworkSelection::ProcessManualScanResult slotId:%{public}d", slotId_);
-    if (event == nullptr) {
+    if (event == nullptr || event->GetSharedObject<ManualScanResult>() == nullptr) {
         TELEPHONY_LOGE("NetworkSelection::ProcessManualScanResult event is nullptr slotId:%{public}d", slotId_);
         return;
     }
+    auto manualScanResult = event->GetSharedObject<ManualScanResult>();
+    bool isFinish = manualScanResult->isFinished;
     std::shared_ptr<NetworkSearchManager> nsm = networkSearchManager_.lock();
     if (nsm == nullptr) {
         TELEPHONY_LOGE("NetworkSelection::ProcessManualScanResult nsm is nullptr slotId:%{public}d", slotId_);
         return;
     }
-
-    auto manualScanResult = event->GetSharedObject<ManualScanResult>();
-    if (manualScanResult == nullptr) {
-        TELEPHONY_LOGE("ManualScanStateChanged manualScanResult is nullptr slotId:%{public}d", slotId_);
-        return;
-    }
-    bool isFinish = manualScanResult->isFinished;
     auto networkSearchResult = sptr<NetworkSearchResult>::MakeSptr();
     if (networkSearchResult == nullptr) {
-        TELEPHONY_LOGE(
-            "GetNetworkSearchInformationValue failed to create new NetWorkSearchResult slotId:%{public}d", slotId_);
+        TELEPHONY_LOGE("ProcessManualScanResult failed to create NetWorkSearchResult slotId:%{public}d", slotId_);
         return;
     }
     if (isFinish) {
         nsm->NotifyManualScanStateChanged(slotId_, isFinish, networkSearchResult);
         TELEPHONY_LOGI("NetworkSelection::ProcessManualScanResult stop end");
+        return;
+    } else if (!nsm->GetManualNetworkScanState()) {
+        TELEPHONY_LOGE("ProcessManualScanResult nsm is not searching");
         return;
     }
     const std::vector<AvailableNetworkInfo> &availableNetworkInfo = manualScanResult->availableNetworkInfo;
@@ -210,9 +207,14 @@ void NetworkSelection::ProcessManualScanResult(const AppExecFwk::InnerEvent::Poi
         std::string shortName = availableNetworkInfoItem.shortName;
         int32_t status = availableNetworkInfoItem.status;
         int32_t rat = availableNetworkInfoItem.rat;
+        int32_t rscp = availableNetworkInfoItem.rscp;
         NetworkInformation networkStateItem;
-        networkStateItem.SetOperateInformation(longName, shortName, numeric, status, rat);
+        networkStateItem.SetOperateInformation(longName, shortName, numeric, status, rat, rscp);
         networkInformation.push_back(networkStateItem);
+    }
+    int32_t availableSize = static_cast<int32_t>(networkInformation.size());
+    if (nsm->IsManualSearchNeedFilterInfo() && TELEPHONY_EXT_WRAPPER.onGetNetworkSearchInformationExt_ != nullptr) {
+        TELEPHONY_EXT_WRAPPER.onGetNetworkSearchInformationExt_(availableSize, networkInformation);
     }
     networkSearchResult->SetNetworkSearchResultValue(
         static_cast<int32_t>(networkInformation.size()), networkInformation);

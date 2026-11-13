@@ -180,7 +180,8 @@ void StkController::BundleScanFinishedEventSubscriber::OnBundleScanFinished()
 
 void StkController::OnReceiveBms()
 {
-    if (!retryWant_.GetStringParam(PARAM_MSG_CMD).empty() && !isProactiveCommandSucc) {
+    std::unique_lock<ffrt::mutex> lock(retryQueueMutex_);
+    if (!retryWantQueue_.empty() && !isProactiveCommandSucc) {
         if (remainTryCount_ == 0) {
             remainTryCount_ = MAX_RETRY_COUNT;
             TELEPHONY_LOGI("OnReceiveBms retry send stkdata");
@@ -435,8 +436,8 @@ void StkController::OnSendRilProactiveCommand(const AppExecFwk::InnerEvent::Poin
 
 #ifdef CORE_SERVICE_SUPPORT_ESIM
     if (EsimController::GetInstance().ChecIsVerifyBindCommand(cmdData)) {
-        TELEPHONY_LOGI("StkController[%{public}d] iccCardState: %{public}d, stkData: %{public}s",
-            slotId_, iccCardState_, cmdData.c_str());
+        TELEPHONY_LOGI("StkController[%{public}d] iccCardState: %{public}d",
+            slotId_, iccCardState_);
         if (iccCardState_ == ICC_CARD_STATE_PRESENT) {
             EsimController::GetInstance().ProcessCommandMessage(slotId_, cmdData);
             RemoveEvent(StkController::CLOSE_CA_ESIM_EVENT);
@@ -450,11 +451,17 @@ void StkController::OnSendRilProactiveCommand(const AppExecFwk::InnerEvent::Poin
     want.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_STK_COMMAND);
     want.SetParam(PARAM_SLOTID, slotId_);
     want.SetParam(PARAM_MSG_CMD, cmdData);
+    std::unique_lock<ffrt::mutex> lock(retryQueueMutex_);
+    if (!retryWantQueue_.empty()) {
+        retryWantQueue_.push(want);
+        TELEPHONY_LOGI("StkController[%{public}d] queue not empty, skip publish, direct enqueue", slotId_);
+        return;
+    }
     bool publishResult = PublishStkEvent(want);
-    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilProactiveCommand() stkData = %{public}s "
-        "publishResult = %{public}d", slotId_, cmdData.c_str(), publishResult);
+    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilProactiveCommand() "
+        "publishResult = %{public}d", slotId_, publishResult);
     if (!publishResult) {
-        retryWant_ = want;
+        retryWantQueue_.push(want);
         remainTryCount_ = MAX_RETRY_COUNT;
         SendEvent(StkController::RETRY_SEND_RIL_PROACTIVE_COMMAND, 0, DELAY_TIME);
         return;
@@ -465,14 +472,27 @@ void StkController::OnSendRilProactiveCommand(const AppExecFwk::InnerEvent::Poin
 
 void StkController::RetrySendRilProactiveCommand()
 {
+    std::unique_lock<ffrt::mutex> lock(retryQueueMutex_);
+    if (retryWantQueue_.empty()) {
+        TELEPHONY_LOGI("StkController[%{public}d] retry queue empty", slotId_);
+        return;
+    }
+    AAFwk::Want want = retryWantQueue_.front();
+    TELEPHONY_LOGI("StkController[%{public}d] retry front, queue size: %{public}zu", slotId_, retryWantQueue_.size());
     remainTryCount_--;
     TELEPHONY_LOGI("StkController[%{public}d], remainTryCount_ is %{public}d", slotId_, remainTryCount_);
     if (remainTryCount_ > 0) {
-        if (!PublishStkEvent(retryWant_)) {
+        if (!PublishStkEvent(want)) {
             SendEvent(StkController::RETRY_SEND_RIL_PROACTIVE_COMMAND, 0, DELAY_TIME);
             return;
         }
         TELEPHONY_LOGI("StkController[%{public}d] retry sucess", slotId_);
+        retryWantQueue_.pop();
+        if (!retryWantQueue_.empty()) {
+            remainTryCount_ = MAX_RETRY_COUNT;
+            SendEvent(StkController::RETRY_SEND_RIL_PROACTIVE_COMMAND, 0, DELAY_TIME);
+            return;
+        }
         isProactiveCommandSucc = true;
         remainTryCount_ = 0;
         return;
@@ -493,8 +513,8 @@ void StkController::OnSendRilAlphaNotify(const AppExecFwk::InnerEvent::Pointer &
     want.SetParam(PARAM_SLOTID, slotId_);
     want.SetParam(PARAM_ALPHA_STRING, cmdData);
     bool publishResult = PublishStkEvent(want);
-    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilAlphaNotify() alphaData = %{public}s "
-        "publishResult = %{public}d", slotId_, cmdData.c_str(), publishResult);
+    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilAlphaNotify() "
+        "publishResult = %{public}d", slotId_, publishResult);
 }
 
 void StkController::OnSendRilEventNotify(const AppExecFwk::InnerEvent::Pointer &event)
@@ -510,8 +530,8 @@ void StkController::OnSendRilEventNotify(const AppExecFwk::InnerEvent::Pointer &
     want.SetParam(PARAM_SLOTID, slotId_);
     want.SetParam(PARAM_MSG_CMD, cmdData);
     bool publishResult = PublishStkEvent(want);
-    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilEventNotify() eventData = %{public}s "
-        "publishResult = %{public}d", slotId_, cmdData.c_str(), publishResult);
+    TELEPHONY_LOGI("StkController[%{public}d]::OnSendRilEventNotify() "
+        "publishResult = %{public}d", slotId_, publishResult);
 }
 
 void StkController::OnIccRefresh(const AppExecFwk::InnerEvent::Pointer &event)
@@ -588,13 +608,13 @@ int32_t StkController::SendTerminalResponseCmd(const std::string &strCmd)
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
 
-    std::unique_lock<std::mutex> terminalResponselock(stkMutex_);
+    std::unique_lock<ffrt::mutex> terminalResponselock(stkMutex_);
     terminalResponseResult_ = 0;
     responseFinished_ = false;
     telRilManager->SendTerminalResponseCmd(slotId_, strCmd, event);
     while (!responseFinished_) {
         TELEPHONY_LOGI("StkController[%{public}d]::SendTerminalResponseCmd() wait for the response to finish", slotId_);
-        if (stkCv_.wait_for(terminalResponselock, std::chrono::seconds(WAIT_TIME_SECOND)) == std::cv_status::timeout) {
+        if (stkCv_.wait_for(terminalResponselock, std::chrono::seconds(WAIT_TIME_SECOND)) == ffrt::cv_status::timeout) {
             TELEPHONY_LOGE("StkController[%{public}d]::SendTerminalResponseCmd() wait timeout", slotId_);
             break;
         }
@@ -620,13 +640,13 @@ int32_t StkController::SendEnvelopeCmd(const std::string &strCmd)
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
 
-    std::unique_lock<std::mutex> envelopelock(stkMutex_);
+    std::unique_lock<ffrt::mutex> envelopelock(stkMutex_);
     envelopeResponseResult_ = 0;
     responseFinished_ = false;
     telRilManager->SendEnvelopeCmd(slotId_, strCmd, event);
     while (!responseFinished_) {
         TELEPHONY_LOGI("StkController[%{public}d]::SendEnvelopeCmd() wait for the response to finish", slotId_);
-        if (stkCv_.wait_for(envelopelock, std::chrono::seconds(WAIT_TIME_SECOND)) == std::cv_status::timeout) {
+        if (stkCv_.wait_for(envelopelock, std::chrono::seconds(WAIT_TIME_SECOND)) == ffrt::cv_status::timeout) {
             TELEPHONY_LOGE("StkController[%{public}d]::SendEnvelopeCmd() wait timeout", slotId_);
             break;
         }
@@ -652,14 +672,14 @@ int32_t StkController::SendCallSetupRequestResult(bool accept)
         return TELEPHONY_ERR_FAIL;
     }
 
-    std::unique_lock<std::mutex> callSetupRequestlock(stkMutex_);
+    std::unique_lock<ffrt::mutex> callSetupRequestlock(stkMutex_);
     callSetupResponseResult_ = TELEPHONY_ERR_FAIL;
     responseFinished_ = false;
     telRilManager->SendCallSetupRequestResult(slotId_, accept, event);
     while (!responseFinished_) {
         TELEPHONY_LOGI(
             "StkController[%{public}d]::SendCallSetupRequestResult() wait for the response to finish", slotId_);
-        if (stkCv_.wait_for(callSetupRequestlock, std::chrono::seconds(WAIT_TIME_SECOND)) == std::cv_status::timeout) {
+        if (stkCv_.wait_for(callSetupRequestlock, std::chrono::seconds(WAIT_TIME_SECOND)) == ffrt::cv_status::timeout) {
             TELEPHONY_LOGE("StkController[%{public}d]::SendCallSetupRequestResult() wait timeout", slotId_);
             responseFinished_ = true;
         }

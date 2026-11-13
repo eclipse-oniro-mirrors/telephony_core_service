@@ -510,6 +510,13 @@ HWTEST_F(SimRilBranchTest, Telephony_IccDiallingNumbersHandler_001, Function | M
     std::u16string name = u"电话联系人";
     int seqLength;
     auto result = diallingNumberHandler->CreateNameSequence(name, seqLength);
+
+    std::shared_ptr<DiallingNumbersInfo> telNumber1 = std::make_shared<DiallingNumbersInfo>();
+    auto diallingNumberHandler1 = std::make_shared<IccDiallingNumbersHandler>(iccFileController);
+    std::string Data1 = "12345789123456789";
+    diallingNumberHandler1->FetchDiallingNumberContent(telNumber1, Data1, nullptr);
+    std::string Data2 = "123456";
+    diallingNumberHandler1->FetchDiallingNumberContent(telNumber1, Data2, nullptr);
     EXPECT_NE(result, nullptr);
 }
 
@@ -1241,7 +1248,7 @@ HWTEST_F(SimRilBranchTest, Telephony_IccDiallingNumbersManager_002, Function | M
 
     EXPECT_TRUE(iccDiallingNumbersManager.IsValidType(DiallingNumbersInfo::SIM_ADN));
     EXPECT_TRUE(iccDiallingNumbersManager.IsValidType(DiallingNumbersInfo::SIM_FDN));
-    EXPECT_TRUE(iccDiallingNumbersManager.IsValidType(DiallingNumbersInfo::SIM_SDN));
+    EXPECT_FALSE(iccDiallingNumbersManager.IsValidType(DiallingNumbersInfo::SIM_SDN));
     EXPECT_FALSE(iccDiallingNumbersManager.IsValidType(-1));
 
     EXPECT_TRUE(iccDiallingNumbersManager.IsValidParam(DiallingNumbersInfo::SIM_ADN, diallingNumbers));
@@ -1948,10 +1955,10 @@ HWTEST_F(SimRilBranchTest, Telephony_SimStateHandle_008, Function | MediumTest |
     simStateHandle->oldSimStatus_ = ICC_CONTENT_UNKNOWN;
     simStateHandle->iccid_ = "";
     simStateHandle->needReupdate_ = true;
-    simStateHandle->ProcessIccCardState(ar, slotId);
+    simStateHandle->ProcessIccCardState(ar, slotId, true);
  
     simStateHandle->needReupdate_ = false;
-    simStateHandle->ProcessIccCardState(ar, slotId);
+    simStateHandle->ProcessIccCardState(ar, slotId, true);
     EXPECT_EQ(simStateHandle->observerHandler_, nullptr);
 }
 

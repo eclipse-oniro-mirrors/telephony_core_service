@@ -29,12 +29,15 @@
 
 namespace OHOS {
 namespace Telephony {
+#undef TELEPHONY_LOG_TAG
+#define TELEPHONY_LOG_TAG "MultiSimMonitor"
 const int64_t DELAY_TIME = 1000;
 const int64_t DELAY_THREE_SECONDS = 3000;
 const int64_t RETRY_TIME = 3 * 60 * 1000;
 const int32_t ACTIVE_USER_ID = 100;
+const int32_t MAINTENANCE_USER_ID = 10736;
 static constexpr int32_t SIM_ACCOUNT_LOADED_SEND = 1;
-const int INIT_TIMES = 15;
+const int INIT_TIMES = 3;
 const int INIT_DATA_TIMES = 10;
 constexpr const char *SIM_ACCOUNT_LOADED = "SIM_ACCOUNT_LOADED";
 constexpr const char *IS_BLOCK_LOAD_OPERATORCONFIG = "telephony.is_block_load_operatorconfig";
@@ -58,13 +61,13 @@ MultiSimMonitor::~MultiSimMonitor()
 
 void MultiSimMonitor::Init()
 {
+    tstsMode_ = OHOS::system::GetIntParameter("persist.telephony.tsts_mode", 0);
     TELEPHONY_LOGD("init");
-    isSimAccountLoaded_.resize(SIM_SLOT_COUNT, 0);
-    initDataRemainCount_.resize(SIM_SLOT_COUNT, INIT_DATA_TIMES);
+    isSimAccountLoaded_.resize(SIM_SLOT_COUNT_MD + 1, 0);
+    initDataRemainCount_.resize(SIM_SLOT_COUNT_MD + 1, INIT_DATA_TIMES);
     initEsimDataRemainCount_ = INIT_DATA_TIMES;
     initRebootDetectRemainCount_.resize(SIM_SLOT_COUNT, INIT_DATA_TIMES);
     std::lock_guard<ffrt::shared_mutex> lock(controller_->loadedSimCardInfoMutex_);
-    controller_->loadedSimCardInfo_.clear();
     SendEvent(MultiSimMonitor::REGISTER_SIM_NOTIFY_EVENT);
     InitListener();
     SendEvent(MultiSimMonitor::INIT_ESIM_DATA_EVENT);
@@ -82,7 +85,9 @@ void MultiSimMonitor::AddExtraManagers(std::shared_ptr<Telephony::SimStateManage
             isSimAccountLoaded_.push_back(0);
             initDataRemainCount_.push_back(INIT_DATA_TIMES);
         }
-        RegisterSimNotify(SIM_SLOT_2);
+        if (isForgetAllDataDone_) {
+            RegisterSimNotify(SIM_SLOT_2);
+        }
     }
 }
 
@@ -217,7 +222,7 @@ int32_t MultiSimMonitor::CheckUpdateOpcVersion()
 {
     if (TELEPHONY_EXT_WRAPPER.checkOpcVersionIsUpdate_ != nullptr &&
         TELEPHONY_EXT_WRAPPER.updateOpcVersion_ != nullptr) {
-        std::lock_guard<std::mutex> lock(mutexForData_);
+        std::unique_lock<ffrt::mutex> lock(mutexForData_);
         if (TELEPHONY_EXT_WRAPPER.checkOpcVersionIsUpdate_()) {
             TELEPHONY_LOGI("need update config");
             SetBlockLoadOperatorConfig(true);
@@ -240,7 +245,7 @@ void MultiSimMonitor::SetBlockLoadOperatorConfig(bool isBlockLoadOperatorConfig)
     if (!isBlockLoadOperatorConfig) {
         return;
     }
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId <= SIM_SLOT_COUNT_MD; slotId++) {
         std::string key = "";
         SetParameter(key.append(IS_BLOCK_LOAD_OPERATORCONFIG).append(std::to_string(slotId)).c_str(), "true");
     }
@@ -250,7 +255,7 @@ bool MultiSimMonitor::GetBlockLoadOperatorConfig()
 {
     std::string key = "";
     char isBlockLoadOperatorConfig[SYSPARA_SIZE] = {0};
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId <= SIM_SLOT_COUNT_MD; slotId++) {
         key.clear();
         key.append(IS_BLOCK_LOAD_OPERATORCONFIG).append(std::to_string(slotId));
         GetParameter(key.c_str(), "false", isBlockLoadOperatorConfig, SYSPARA_SIZE);
@@ -291,7 +296,7 @@ void MultiSimMonitor::InitData(int32_t slotId)
     }
     // InitData is triggered when the sim card file changes.
     // However, it should not be excuted when the eSIM profile is disabled.
-    if ((simStateManager_[slotId]->GetSimState() == SimState::SIM_STATE_UNKNOWN) && controller_->IsEsim(slotId)) {
+    if (simStateManager_[slotId]->GetSimState() <= SimState::SIM_STATE_NOT_PRESENT) {
         TELEPHONY_LOGE("MultiSimMonitor::InitData not init when esim is deactivated");
         return;
     }
@@ -299,7 +304,7 @@ void MultiSimMonitor::InitData(int32_t slotId)
         TELEPHONY_LOGE("MultiSimMonitor::InitData failed");
         if (initDataRemainCount_[slotId] > 0) {
             SendEvent(MultiSimMonitor::INIT_DATA_RETRY_EVENT, slotId, DELAY_TIME);
-            TELEPHONY_LOGI("retry remain %{public}d", initDataRemainCount_[slotId]);
+            TELEPHONY_LOGI("InitData retry remain %{public}d", initDataRemainCount_[slotId]);
             initDataRemainCount_[slotId]--;
         }
         return;
@@ -316,6 +321,7 @@ void MultiSimMonitor::InitData(int32_t slotId)
 
 void MultiSimMonitor::InitEsimData()
 {
+    std::shared_lock<ffrt::shared_mutex> lock(forgetAllDataDoneMutex_);
     if (isAllSimAccountLoaded_) {
         TELEPHONY_LOGE("MultiSimMonitor::InitEsimData already loaded");
         return;
@@ -328,7 +334,7 @@ void MultiSimMonitor::InitEsimData()
         TELEPHONY_LOGE("MultiSimMonitor::InitEsimData failed");
         if (initEsimDataRemainCount_ > 0) {
             SendEvent(MultiSimMonitor::INIT_ESIM_DATA_RETRY_EVENT, DELAY_THREE_SECONDS);
-            TELEPHONY_LOGI("retry remain %{public}d", initEsimDataRemainCount_);
+            TELEPHONY_LOGI("InitEsimData retry remain %{public}d", initEsimDataRemainCount_);
             initEsimDataRemainCount_--;
         }
         return;
@@ -507,7 +513,7 @@ void MultiSimMonitor::SubscribeUserSwitch()
 void MultiSimMonitor::OnDataShareReady(int32_t userId)
 {
     isDataShareReady_ = true;
-    if (lastUserId_ != -1 || userId == ACTIVE_USER_ID) {
+    if (lastUserId_ != -1 || userId == ACTIVE_USER_ID || userId == MAINTENANCE_USER_ID) {
         CheckDataShareError();
         CheckSimNotifyRegister();
         CheckSimPresentWhenReboot();
@@ -539,7 +545,7 @@ void MultiSimMonitor::UserSwitchEventSubscriber::OnUserSwitched(int32_t userId)
 
 void MultiSimMonitor::UpdateUserIdRecord(int32_t userId, bool &isRecord)
 {
-    std::lock_guard<std::mutex> lock(mutexForUserId_);
+    std::unique_lock<ffrt::mutex> lock(mutexForUserId_);
     for (int i = 0; i < MAX_USERID_NUM; i++) {
         if (userIdRecord_[i] == userId) {
             isRecord = true;
@@ -554,7 +560,7 @@ void MultiSimMonitor::UpdateUserIdRecord(int32_t userId, bool &isRecord)
 
 void MultiSimMonitor::ClearUserId()
 {
-    std::lock_guard<std::mutex> lock(mutexForUserId_);
+    std::unique_lock<ffrt::mutex> lock(mutexForUserId_);
     for (int i = 0; i < MAX_USERID_NUM; i++) {
         userIdRecord_[i] = 0;
     }
@@ -577,7 +583,7 @@ void MultiSimMonitor::UpdateAllSimData(int32_t userId)
 
 void MultiSimMonitor::OnUserSwitched(int32_t userId)
 {
-    if (userId == ACTIVE_USER_ID && isDataShareReady_) {
+    if ((userId == ACTIVE_USER_ID || userId == MAINTENANCE_USER_ID) && isDataShareReady_) {
         CheckDataShareError();
         CheckSimNotifyRegister();
     }
@@ -589,7 +595,7 @@ void MultiSimMonitor::OnUserSwitched(int32_t userId)
 
 void MultiSimMonitor::CheckSimPresentWhenReboot()
 {
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId < SLOT_COUNT; slotId++) {
         if (OHOS::system::GetParameter(PROP_REBOOT_DETECT_SIM + std::to_string(slotId), "0") == "1" &&
             !hasCheckedSimPresent_[slotId]) {
             if (controller_->UpdateSimPresent(slotId, true) == TELEPHONY_SUCCESS) {
@@ -606,6 +612,10 @@ void MultiSimMonitor::CheckSimPresentWhenReboot()
             }
         }
     }
+    if (tstsMode_ && (TELEPHONY_EXT_WRAPPER.notifyRebootDetectSim_)) {
+        TELEPHONY_EXT_WRAPPER.notifyRebootDetectSim_(hasCheckedSimPresent_[SIM_SLOT_0],
+            hasCheckedSimPresent_[SIM_SLOT_1]);
+    }
 }
 
 void MultiSimMonitor::CheckSimNotifyRegister()
@@ -617,10 +627,31 @@ void MultiSimMonitor::CheckSimNotifyRegister()
 
 void MultiSimMonitor::CheckDataShareError()
 {
-    if (controller_->IsDataShareError() || GetBlockLoadOperatorConfig()) {
+    if (controller_ == nullptr) {
+        TELEPHONY_LOGE("CheckDataShareError controller_ is null");
+        return;
+    }
+    if (controller_->IsDataShareError() || GetBlockLoadOperatorConfig() || IsNeedOperatorReLoad()) {
         TELEPHONY_LOGI("CheckDataShareError or GetBlockLoadOperatorConfig is true, need Reset Opkey");
         CheckOpcNeedUpdata(true);
     }
+}
+
+bool MultiSimMonitor::IsNeedOperatorReLoad()
+{
+    for (size_t slotId = 0; slotId < simFileManager_.size(); slotId++) {
+        auto simFileManager = simFileManager_[slotId].lock();
+        if (simFileManager != nullptr && simStateManager_[slotId] != nullptr) {
+            SimState currentState = simStateManager_[slotId]->GetSimState();
+            auto opKey = simFileManager->GetOpKey();
+            TELEPHONY_LOGI("currentState is %{public}d and opKey is %{public}s",
+                currentState, Str16ToStr8(opKey).data());
+            if (currentState >= SimState::SIM_STATE_READY && opKey.empty()) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void MultiSimMonitor::SetRemainCount(int remainCount)
@@ -635,7 +666,7 @@ int32_t MultiSimMonitor::RegisterSimAccountCallback(
         TELEPHONY_LOGE("callback is nullptr");
         return TELEPHONY_ERR_ARGUMENT_NULL;
     }
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     bool isExisted = false;
     for (auto &iter : listSimAccountCallbackRecord_) {
         if (iter.simAccountCallback == nullptr) {
@@ -673,7 +704,7 @@ int32_t MultiSimMonitor::UnregisterSimAccountCallback(const sptr<SimAccountCallb
         TELEPHONY_LOGE("callback is nullptr");
         return TELEPHONY_ERR_ARGUMENT_NULL;
     }
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     bool isSuccess = false;
     auto iter = listSimAccountCallbackRecord_.begin();
     for (; iter != listSimAccountCallbackRecord_.end();) {
@@ -698,7 +729,7 @@ int32_t MultiSimMonitor::UnregisterSimAccountCallback(const sptr<SimAccountCallb
 
 std::list<MultiSimMonitor::SimAccountCallbackRecord> MultiSimMonitor::GetSimAccountCallbackRecords()
 {
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     return listSimAccountCallbackRecord_;
 }
 
@@ -716,6 +747,7 @@ void MultiSimMonitor::NotifySimAccountChanged()
 
 void MultiSimMonitor::RegisterSimNotify()
 {
+    std::shared_lock<ffrt::shared_mutex> lock(forgetAllDataDoneMutex_);
     if (isForgetAllDataDone_) {
         TELEPHONY_LOGI("RegisterSimNotify has done");
         return;
@@ -724,43 +756,20 @@ void MultiSimMonitor::RegisterSimNotify()
         TELEPHONY_LOGE("MultiSimController is null");
         return;
     }
+    lock.unlock();
     if (!controller_->ForgetAllData()) {
         if (remainCount_ > 0) {
             SendEvent(MultiSimMonitor::REGISTER_SIM_NOTIFY_RETRY_EVENT, 0, DELAY_TIME);
-            TELEPHONY_LOGI("retry remain %{public}d", static_cast<int32_t>(remainCount_));
+            TELEPHONY_LOGI("ForgetAllData retry remain %{public}d", static_cast<int32_t>(remainCount_));
             remainCount_--;
         }
         return;
     }
+    std::unique_lock<ffrt::shared_mutex> uniqueLock(forgetAllDataDoneMutex_);
     isForgetAllDataDone_ = true;
-    RefreshSimAccountLoaded();
-    TELEPHONY_LOGI("Register with time left %{public}d", static_cast<int32_t>(remainCount_));
+    TELEPHONY_LOGI("ForgetAllData end, Register with time left %{public}d", static_cast<int32_t>(remainCount_));
     for (size_t slotId = 0; slotId < simFileManager_.size(); slotId++) {
         RegisterSimNotify(static_cast<int32_t>(slotId));
-    }
-}
-
-void MultiSimMonitor::RefreshSimAccountLoaded()
-{
-    if (observerHandler_ == nullptr) {
-        TELEPHONY_LOGE("ObserverHandler_ is null");
-        return;
-    }
-
-    bool needNotifyChange = false;
-    if (controller_->isNeedRefreshLoadedSlot(SIM_SLOT_0)) {
-        observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_ACCOUNT_LOADED, SIM_SLOT_0);
-        TELEPHONY_LOGI("Refresh send SIM account loaded for slot 0");
-        needNotifyChange = true;
-    }
-    if (controller_->isNeedRefreshLoadedSlot(SIM_SLOT_1)) {
-        observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_ACCOUNT_LOADED, SIM_SLOT_1);
-        TELEPHONY_LOGI("Refresh send SIM account loaded for slot 1");
-        needNotifyChange = true;
-    }
-
-    if (needNotifyChange) {
-        NotifySimAccountChanged();
     }
 }
 
@@ -795,7 +804,7 @@ void MultiSimMonitor::RegisterSimNotify(int32_t slotId)
     simStateManager_[slotId]->RegisterCoreNotify(shared_from_this(), RadioEvent::RADIO_SIM_STATE_CHANGE);
     simStateManager_[slotId]->RegisterCoreNotify(shared_from_this(), RadioEvent::RADIO_SIM_STATE_LOCKED);
     simStateManager_[slotId]->RegisterCoreNotify(shared_from_this(), RadioEvent::RADIO_SIM_STATE_READY);
-    TELEPHONY_LOGI("RegisterSimNotify %{public}d", slotId);
+    TELEPHONY_LOGI("RegisterSimNotify slot %{public}d", slotId);
 }
 
 void MultiSimMonitor::UnRegisterSimNotify()

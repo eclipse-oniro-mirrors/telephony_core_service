@@ -14,6 +14,7 @@
  */
 #include "vcard_contact.h"
 
+#include <ffrt.h>
 #include <numeric>
 
 #include "telephony_errors.h"
@@ -25,7 +26,7 @@
 
 namespace OHOS {
 namespace Telephony {
-std::mutex mutex_;
+ffrt::mutex mutex_;
 void VCardContact::Init() {}
 
 void VCardContact::AddRawData(std::shared_ptr<VCardRawData> rawData, int32_t &errorCode)
@@ -55,7 +56,7 @@ void VCardContact::AddRawData(std::shared_ptr<VCardRawData> rawData, int32_t &er
 void VCardContact::AddDatas(std::string name, std::string rawValue, std::string byte, std::vector<std::string> values,
     std::string propValue, std::vector<std::string> groups, std::map<std::string, std::vector<std::string>> parasMap)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     if (name == VCARD_TYPE_VERSION) {
         vCardType_ = rawValue;
     } else if (name == VCARD_TYPE_FN || name == VCARD_TYPE_NAME || name == VCARD_TYPE_N ||
@@ -228,7 +229,7 @@ void VCardContact::BuildValuesBuckets(int32_t rawId, std::vector<DataShare::Data
 
 int32_t VCardContact::BuildContact(std::shared_ptr<DataShare::DataShareResultSet> resultSet)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     if (resultSet == nullptr) {
         return TELEPHONY_ERROR;
     }
@@ -748,10 +749,9 @@ void VCardContact::AddIms(std::string name, std::string rawValue, std::string pr
     int32_t labeId = VCardUtils::GetLabelIdFromImType(name);
     std::shared_ptr<VCardImData> object = std::make_shared<VCardImData>();
     std::vector<std::string> valueList = GetValueListFromParasMap(rawValue, propValue, parasMap);
-    for (std::string value : valueList) {
-        object->SetAddress(value);
-    }
-    if (object->GetAddress().empty()) {
+    if (valueList.size() > 0) {
+        object->SetAddress(valueList[valueList.size() - 1]);
+    } else {
         object->SetAddress(rawValue);
     }
     object->SetLabelId(std::to_string(labeId));
@@ -1016,7 +1016,7 @@ void VCardContact::AddEmailsData(std::string rawValue, std::string propValue, st
             } else if (typeStringUpperCase == VCARD_PARAM_TYPE_WORK) {
                 type = static_cast<int32_t>(EmailType::EMAIL_WORK);
             } else if (typeStringUpperCase == VCARD_PARAM_TYPE_CELL) {
-                type = VALUE_INDEX_FOUR;
+                type = static_cast<int32_t>(EmailType::EMAIL_OTHER);
             } else if (type < 0) {
                 label = (VCardUtils::StartWith(typeStringUpperCase, "X-")) ? typeStringOrg.substr(VALUE_INDEX_TWO)
                                                                            : typeStringOrg;

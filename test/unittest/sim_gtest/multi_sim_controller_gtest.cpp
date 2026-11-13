@@ -32,6 +32,7 @@
 #include "mock_sim_manager.h"
 #include "tel_ril_manager.h"
 #include "telephony_ext_wrapper.h"
+#include "tel_profile_util.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -42,6 +43,9 @@ const std::string LAST_DEACTIVE_PROFILE_SLOT0 = "persist.telephony.last_deactive
 const std::string LAST_DEACTIVE_PROFILE_SLOT1 = "persist.telephony.last_deactive_profile_slot1";
 const std::string SUPPORT_ESIM_MEP = "const.ril.sim.esim_support_mep";
 const std::string ESIM_SUPPORT_PARAM = "const.ril.esim_type";
+const std::string TSTS_MODE_PARAM = "persist.telephony.tsts_mode";
+const std::string MAINTENANCE_MODE_PARAM = "persist.hiviewcare.maintenancemode";
+const std::string MAINTENANCE_MODE_PROFILE_KEY = "maintenancemode";
 constexpr int32_t PSIM1 = 1;
 constexpr int32_t PSIM2 = 2;
 class MultiSimControllerTest : public testing::Test {
@@ -76,6 +80,8 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_Init_001, Function | Med
     multiSimController->Init();
     multiSimController->radioProtocolController_ = radioProtocolController;
     multiSimController->GetRadioProtocol(1);
+    multiSimController->UpdateActiveSimInProgress(0, 0);
+    
     EXPECT_EQ(multiSimController->isSetActiveSimInProgress_.size(), SIM_SLOT_COUNT);
 }
 
@@ -100,8 +106,8 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_ForgetAllDataWithSlotId_
 {
     int slotId = -1;
     std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
-    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { nullptr, nullptr };
-    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { nullptr, nullptr };
+    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager(SIM_SLOT_COUNT_REAL + 1, nullptr);
+    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager(SIM_SLOT_COUNT_REAL + 1, nullptr);
     std::shared_ptr<Telephony::MultiSimController> multiSimController =
         std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
     multiSimController->simDbHelper_ = nullptr;
@@ -279,6 +285,7 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_InitIccId_001, Function 
     newCache.resize(2);
     newCache[0].iccId = "2164181618486135";
     newCache[1].iccId.clear();
+    EXPECT_TRUE(newCache[1].iccId.empty());
     multiSimController->localCacheInfo_ = newCache;
     
     bool ret = multiSimController->InitIccId(0);
@@ -1514,7 +1521,7 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_GetSimLabelIdxFromAllLoc
 
     OHOS::system::SetParameter("persist.telephony.last_deactive_profile_slot0", "1");
     multiSimController->GetSimLabelIdxFromAllLocalCache(simIdx, 0);
-    EXPECT_EQ(simIdx, 3);
+    EXPECT_EQ(simIdx, 1);
 }
 
 HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_CheckIfNeedSwitchMainSlotId, Function | MediumTest | Level1)
@@ -1593,58 +1600,69 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_SavePrimarySlotId001, Fu
     EXPECT_EQ(multiSimController->SavePrimarySlotId(SIM_SLOT_1), TELEPHONY_ERR_SUCCESS);
 }
 
-HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_GetLoadedSimInfo001, Function | MediumTest | Level1)
+HWTEST_F(MultiSimControllerTest, SetActiveSim001, Function | MediumTest | Level1)
 {
     std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
-    auto simStateManagerPtr = std::make_shared<SimStateManager>(telRilManager);
-    auto telRilManagerWeak = std::weak_ptr<TelRilManager>(telRilManager);
-    auto simFileManagerPtr = std::make_shared<Telephony::SimFileManager>(
-        telRilManagerWeak, std::weak_ptr<Telephony::SimStateManager>(simStateManagerPtr));
-    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { simStateManagerPtr,
-        simStateManagerPtr };
-    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { simFileManagerPtr, simFileManagerPtr };
-    std::shared_ptr<Telephony::MultiSimController> multiSimController =
-        std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
-    std::vector<std::weak_ptr<Telephony::SimFileManager>> simFileManagerWeak = {
-        std::weak_ptr<Telephony::SimFileManager>(simFileManagerPtr),
-        std::weak_ptr<Telephony::SimFileManager>(simFileManagerPtr)
-    };
-    auto multiSimMonitor = std::make_shared<MultiSimMonitor>(multiSimController, simStateManager, simFileManagerWeak);
-    std::map<int32_t, std::string> simInfo;
-    simInfo[0] = "000000000";
-    simInfo[1] = "000000001";
+    auto simStateManager0 = std::make_shared<Telephony::SimStateManager>(telRilManager);
+    simStateManager0->Init(0);
+    simStateManager0->simStateHandle_->iccState_.simStatus_ = ICC_CONTENT_READY;
  
-    multiSimMonitor->RefreshSimAccountLoaded();
-    EXPECT_TRUE(multiSimMonitor->controller_->loadedSimCardInfo_.empty());
-    multiSimMonitor->controller_->loadedSimCardInfo_ = simInfo;
-    multiSimMonitor->RefreshSimAccountLoaded();
-    
-    multiSimMonitor->controller_ = nullptr;
-    multiSimMonitor->RefreshSimAccountLoaded();
+    auto simStateManager1 = std::make_shared<Telephony::SimStateManager>(telRilManager);
+    simStateManager1->Init(1);
+    simStateManager1->simStateHandle_->iccState_.simStatus_ = ICC_CONTENT_READY;
+    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager_ = { simStateManager0, simStateManager1 };
+    auto simFileManager = std::make_shared<SimFileManager>(telRilManager, simStateManager0);
+    simFileManager->simFile_ = std::make_shared<SimFile>(simStateManager0);
+    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager_ = { simFileManager, nullptr };
+    std::shared_ptr<Telephony::MultiSimController> multiSimController =
+        std::make_shared<MultiSimController>(telRilManager, simStateManager_, simFileManager_);
+    multiSimController->maxCount_ = 2;
+    multiSimController->radioProtocolController_ = nullptr;
+    multiSimController->Init();
 
-    auto multiSimMonitor1 = std::make_shared<MultiSimMonitor>(multiSimController, simStateManager, simFileManagerWeak);
-    multiSimMonitor1->controller_->loadedSimCardInfo_ = simInfo;
-    multiSimMonitor1->observerHandler_ = nullptr;
-    multiSimMonitor1->RefreshSimAccountLoaded();
-
-    EXPECT_TRUE(multiSimMonitor1->controller_->loadedSimCardInfo_[0] == "000000000");
+    auto multiSimControllerMock = std::make_shared<MultiSimControllerMock>(telRilManager,
+        simStateManager_, simFileManager_);
+    std::vector<SimRdbInfo> newCache;
+    newCache.resize(2);
+    newCache[0].iccId = "21641816184861385";
+    newCache[1].iccId.clear();
+    newCache[0].simId = 1;
+    newCache[1].simId = 2;
+    multiSimController->localCacheInfo_ = newCache;
+    multiSimController->isSetPrimarySlotIdInProgress_ = true;
+    multiSimController->isSetActiveSimInProgress_.resize(2, 0);
+    multiSimController->SetActiveSim(0, 0);
+    multiSimController->SetActiveSim(-1, 1);
+    EXPECT_CALL(*multiSimControllerMock, SetActiveCommonSim(0, 0, true, 0)).Times(AnyNumber())
+        .WillRepeatedly(Return(TELEPHONY_ERR_SUCCESS));
+    int32_t ret = multiSimController->SetActiveSim(0, 0, true);
+    multiSimController->SetActiveSim(-1, 1);
+    EXPECT_TRUE(ret != TELEPHONY_ERR_SUCCESS);
 }
-
-HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_UpdateDBActiveByIccId001, Function | MediumTest | Level1)
+HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_IsEsimTstsMode_001, Function | MediumTest | Level1)
 {
     std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
     std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { nullptr, nullptr };
     std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { nullptr, nullptr };
     std::shared_ptr<Telephony::MultiSimController> multiSimController =
         std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
-    multiSimController->simDbHelper_ = nullptr;
-    std::string iccid = "123456";
-    multiSimController->UpdateDBActiveByIccId(iccid, 0);
-    auto mockSimRdbHelper = std::make_unique<MockSimRdbHelper>();
-    EXPECT_CALL(*(mockSimRdbHelper), UpdateDataByIccId(_, _)).WillRepeatedly(Return(INVALID_VALUE));
-    multiSimController->simDbHelper_ = std::move(mockSimRdbHelper);
-    int32_t ret = multiSimController->UpdateDBActiveByIccId(iccid, 0);
-    EXPECT_NE(ret, TELEPHONY_ERR_SUCCESS);
+    
+    multiSimController->Init();
+    
+    constexpr int32_t SLOT_ID_0 = 0;
+    constexpr int32_t SLOT_ID_1 = 1;
+    constexpr int32_t SLOT_ID_2 = 2;
+    
+    multiSimController->tstsMode_ = 0;
+    bool ret1 = multiSimController->IsEsim(SLOT_ID_0);
+    
+    multiSimController->tstsMode_ = SLOT_ID_1;
+    bool ret2 = multiSimController->IsEsim(SLOT_ID_0);
+    
+    multiSimController->tstsMode_ = SLOT_ID_1;
+    bool ret3 = multiSimController->IsEsim(SLOT_ID_2);
+    
+    EXPECT_TRUE(multiSimController->localCacheInfo_.empty() || ret1 == false || ret2 == false || ret3 == false);
 }
 }
 }

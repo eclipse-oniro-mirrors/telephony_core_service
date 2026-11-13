@@ -16,6 +16,7 @@
 #ifndef CORE_SERVICE_SIM_H
 #define CORE_SERVICE_SIM_H
 
+#include "ffrt.h"
 #include "i_raw_parcel_callback.h"
 #include "i_sim_manager.h"
 #include "event_handler.h"
@@ -23,6 +24,7 @@
 namespace OHOS {
 namespace Telephony {
 
+static const std::string USER_PREFER_PRIMARY_SLOT = "persist.telephony.userPreferPrimarySlot";
 class CoreServiceSim {
 public:
     CoreServiceSim() = default;
@@ -140,7 +142,7 @@ private:
     std::shared_ptr<ISimManager> simManager_;
     std::shared_ptr<AppExecFwk::EventHandler> simGeneralHandler_;
     std::shared_ptr<AppExecFwk::EventHandler> simPinHandler_;
-    std::mutex handlerInitMutex_;
+    ffrt::mutex handlerInitMutex_;
 };
 
 } // namespace Telephony

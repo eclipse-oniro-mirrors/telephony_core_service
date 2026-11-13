@@ -280,6 +280,12 @@ public:
     int32_t StopManualNetworkScanCallback(int32_t slotId) override;
     int32_t StartManualNetworkScanCallback(int32_t slotId, const sptr<INetworkSearchCallback> &callback) override;
     int32_t SetSimLabelIndex(int32_t simId, int32_t simLabelIndex, const sptr<IRawParcelCallback> &callback) override;
+    bool IsMultiSimsCapabilitySupported(int32_t slotId) override;
+    int32_t StartHiddenCameraDetection(
+        const sptr<IHiddenCameraDetectionCallback> &callback, const HiddenCameraDetectionConfig &config,
+        const sptr<IRawParcelCallback> &rawCallback) override;
+    int32_t StopHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) override;
+    int32_t KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) override;
 private:
     bool Init();
     int32_t CheckSystemAppAndSetTelStatePermission();
@@ -301,7 +307,7 @@ private:
     std::shared_ptr<AppExecFwk::EventHandler> networkSearchManagerHandler_;
     std::shared_ptr<AppExecFwk::EventHandler> simGeneralHandler_;
     std::shared_ptr<AppExecFwk::EventHandler> simPinHandler_;
-    std::mutex handlerInitMutex_;
+    ffrt::mutex handlerInitMutex_;
     int64_t spendTime_ = 0;
     int64_t bindTime_ = 0;
     int64_t endTime_ = 0;
