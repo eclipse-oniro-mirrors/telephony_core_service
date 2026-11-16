@@ -86,7 +86,7 @@ ohos_fuzztest("CoreService1FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -165,7 +165,7 @@ ohos_fuzztest("CoreService2FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -244,7 +244,7 @@ ohos_fuzztest("CoreService3FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -323,7 +323,7 @@ ohos_fuzztest("CoreService4FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
