@@ -30,6 +30,7 @@ constexpr int NETWORK_IS_NULL = -1;
 constexpr int32_t INVALID_VALUE = -1;
 constexpr int IN_CELLULAR_MODE = 0;
 constexpr int SLOT_ID_2 = 2;
+constexpr int BASE_10 = 10;
 constexpr const char *SIM_SLOT_CFG = "persist.ril.sim_slot_cfg";
 constexpr const char *DEFAULT_SIM_CFG = "0,1,2";
 
@@ -3094,7 +3095,8 @@ int32_t CoreManagerInner::SendEmcRescueMessage(int32_t eventId,
     return telRilManager_->SendEmcRescueMessage(primarySlot, remoteId, message, response);
 }
 
-int32_t CoreManagerInner::GetEmcRescueSlot() {
+int32_t CoreManagerInner::GetEmcRescueSlot()
+{
     std::string simCFG = OHOS::system::GetParameter(SIM_SLOT_CFG, DEFAULT_SIM_CFG);
     int num = 0;
     for (char c : simCFG) {
@@ -3102,7 +3104,7 @@ int32_t CoreManagerInner::GetEmcRescueSlot() {
             break;
         }
         if (std::isdigit(c)) {
-            num = num * 10 + (c - '0');
+            num = num * BASE_10 + (c - '0');
         }
     }
     int32_t slot = static_cast<int32_t>(num);
