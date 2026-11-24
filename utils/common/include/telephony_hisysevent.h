@@ -434,7 +434,7 @@ enum class SimCardErrorCode {
 /**
  * @brief Indicates the state of emc rescue service.
  */
- enum class EmcRescueStateCode {
+enum class EmcRescueStateCode {
     /**
      * Indicates emc rescue net info report.
      */
@@ -456,7 +456,7 @@ enum class SimCardErrorCode {
 /**
  * @brief Indicates the error code of emc rescue service failed.
  */
- enum class EmcRescueErrorCode {
+enum class EmcRescueErrorCode {
     /**
      * Indicates emc rescue mode set error.
      */
