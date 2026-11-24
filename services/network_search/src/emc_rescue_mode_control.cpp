@@ -134,7 +134,7 @@ void EmcRescueModeControl::HandleEmcRescueModeChanged(int32_t state)
     std::unique_lock<ffrt::mutex> lock(emcRescueMutex_);
     if (state == EMC_RESCUE_MODE) {
         isInEmcRescueMode_ = true;
-        ConfigRescueSignalQualityReport(ENABLE,RSRP_CHG_REPORT_THRESH);
+        ConfigRescueSignalQualityReport(ENABLE, RSRP_CHG_REPORT_THRESH);
     } else if (state == CELLULAR_MODE) {
         isInEmcRescueMode_ = false;
         RecoverSimAccountStatus();
