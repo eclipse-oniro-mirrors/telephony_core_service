@@ -206,9 +206,9 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager2_002, Function 
 
     sptr<EmcRescueNetInfoCallback> netCallback = new EmcRescueNetInfoCallbackTest;
     DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
-    EXPECT_EQ(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, netCallback), 
+    EXPECT_EQ(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, netCallback),
         TELEPHONY_SUCCESS);
-    EXPECT_NE(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, nullptr), 
+    EXPECT_NE(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, nullptr),
         TELEPHONY_SUCCESS);
     int64_t ueId = 0;
     EXPECT_NE(networkSearchManager->StartEmcRescueService(ueId), TELEPHONY_SUCCESS);
