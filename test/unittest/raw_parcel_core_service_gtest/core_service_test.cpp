@@ -1125,7 +1125,7 @@ HWTEST_F(CoreServiceTest, HasOperatorPrivileges004, Function | MediumTest | Leve
     EXPECT_TRUE(ret == TELEPHONY_ERR_SUCCESS);
 }
 
-/************************************************* RegisterEmcRescueNetInfoCallback ********************************************/
+/*************************************** RegisterEmcRescueNetInfoCallback ************************************/
 HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback001, Function | MediumTest | Level1)
 {
     TelephonyPermissionTestHelper helper(false);
@@ -1157,7 +1157,7 @@ HWTEST_F(CoreServiceTest, RegisterEmcRescueNetInfoCallback004, Function | Medium
     EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
 }
 
-/************************************************* UnRegisterEmcRescueNetInfoCallback ********************************************/
+/********************************* UnRegisterEmcRescueNetInfoCallback ***********************************/
 HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback001, Function | MediumTest | Level1)
 {
     TelephonyPermissionTestHelper helper(false);
@@ -1189,7 +1189,7 @@ HWTEST_F(CoreServiceTest, UnRegisterEmcRescueNetInfoCallback004, Function | Medi
     EXPECT_FALSE(ret == TELEPHONY_ERR_LOCAL_PTR_NULL);
 }
 
-/************************************************* Start/StopEmcRescueService ********************************************/
+/*********************************** Start/StopEmcRescueService *************************************/
 HWTEST_F(CoreServiceTest, EmcRescueService001, Function | MediumTest | Level1)
 {
     TelephonyPermissionTestHelper helper(false);
