@@ -316,7 +316,8 @@ HWTEST_F(TelRilTest, Telephony_TelRil_UpdateRilCmCdmaSmsTest_0201, Function | Me
  */
 HWTEST_F(TelRilTest, Telephony_TelRil_SendEmcRescueMessageTest_0101, Function | MediumTest | Level3)
 {
-    ASSERT_TRUE(ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_0, GetHandler()));
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_0, GetHandler()));
 }
 
 /**
@@ -326,7 +327,8 @@ HWTEST_F(TelRilTest, Telephony_TelRil_SendEmcRescueMessageTest_0101, Function | 
  */
 HWTEST_F(TelRilTest, Telephony_TelRil_SendEmcRescueMessageTest_0201, Function | MediumTest | Level3)
 {
-    ASSERT_TRUE(ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_1, GetHandler()));
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_1, GetHandler()));
 }
 #endif // TEL_TEST_UNSUPPORT
 } // namespace Telephony
