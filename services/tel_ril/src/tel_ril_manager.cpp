@@ -775,7 +775,7 @@ int32_t TelRilManager::StartEmcRescueService(int32_t slotId, int64_t ueId, int32
 }
 
 int32_t TelRilManager::ConfigEmcRescueRsrpReport(int32_t slotId, int32_t enable, int32_t chgThresh,
-        const AppExecFwk::InnerEvent::Pointer &response)
+    const AppExecFwk::InnerEvent::Pointer &response)
 {
     return TaskSchedule(response, "TelRilNetwork", GetTelRilNetwork(slotId),
         &TelRilNetwork::ConfigEmcRescueRsrpReport, enable, chgThresh);
@@ -879,7 +879,7 @@ int32_t TelRilManager::UpdateCdmaSimMessage(
 }
 
 int32_t TelRilManager::SendEmcRescueMessage(int32_t slotId, int32_t remoteId, std::string &message,
-        const AppExecFwk::InnerEvent::Pointer &response)
+    const AppExecFwk::InnerEvent::Pointer &response)
 {
     return TaskSchedule(response, "TelRilSms", GetTelRilSms(slotId), &TelRilSms::SendEmcRescueMessage,
         remoteId, message);
