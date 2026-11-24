@@ -820,7 +820,7 @@ int32_t TelRilCallback::EmcRescueNetListNotify(const HDI::Ril::V1_1::RilRadioRes
 int32_t TelRilCallback::EmcRescueRsrpNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
     int32_t rsrp)
 {
-    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork, 
+    return Notify(responseInfo, &TelRilManager::GetTelRilNetwork,
         &TelRilNetwork::EmcRescueRsrpNotify, rsrp);
 }
 
@@ -857,7 +857,8 @@ int32_t TelRilCallback::EnableEmcRescueResponse(const HDI::Ril::V1_1::RilRadioRe
 
 int32_t TelRilCallback::EnableEmcRescueNetworkSearchResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
 {
-    return Response(responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EnableEmcRescueNetworkSearchResponse);
+    return Response(
+        responseInfo, &TelRilManager::GetTelRilNetwork, &TelRilNetwork::EnableEmcRescueNetworkSearchResponse);
 }
 
 int32_t TelRilCallback::StartEmcRescueServiceResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
@@ -896,7 +897,7 @@ int32_t TelRilCallback::NewSmsStoredOnSimNotify(
 }
 
 int32_t TelRilCallback::NewEmcRescueMessageNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
-        const HDI::Ril::V1_5::EmcRescueMessage &emcRescueMessage)
+    const HDI::Ril::V1_5::EmcRescueMessage &emcRescueMessage)
 {
     return Notify(responseInfo, &TelRilManager::GetTelRilSms,
         &TelRilSms::NewEmcRescueMessageNotify, emcRescueMessage);
@@ -996,7 +997,8 @@ int32_t TelRilCallback::SendSmsAckResponse(const HDI::Ril::V1_1::RilRadioRespons
 
 int32_t TelRilCallback::SendEmcRescueMessageResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
 {
-    return Response(responseInfo, &TelRilManager::SendEmcRescueMessageResponse, &TelRilSms::SendEmcRescueMessageResponse);
+    return Response(
+        responseInfo, &TelRilManager::SendEmcRescueMessageResponse, &TelRilSms::SendEmcRescueMessageResponse);
 }
 
 int32_t TelRilCallback::CommonErrorResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
