@@ -43,7 +43,6 @@ int32_t EmcRescueNetInfoCallbackProxy::OnEmcRescueNetInfoChanged(
     data.WriteInt32(networkId);
     data.WriteInt32(remoteId);
     return remote->SendRequest(0, data, replyParcel, option);
-
 }
 
 int32_t EmcRescueNetInfoCallbackProxy::OnEmcRescueSignalLevelChanged(int32_t signalLevel)
@@ -62,7 +61,6 @@ int32_t EmcRescueNetInfoCallbackProxy::OnEmcRescueSignalLevelChanged(int32_t sig
     }
     data.WriteInt32(signalLevel);
     return remote->SendRequest(1, data, replyParcel, option);
-
 }
 } // namespace Telephony
 } // namespace OHOS
