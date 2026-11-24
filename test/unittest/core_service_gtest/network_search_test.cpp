@@ -2070,11 +2070,11 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegImsRegInfoCallback_0100, 
 }
 
 /**
- * @tc.number   Telephony_NetworkSearch_RegisterEmcRescueNetInfoCallback_0200
+ * @tc.number   Telephony_NetworkSearch_RegEmcResNetInfoCallback_0100
  * @tc.name     Register emc rescue net info callback, but callback is nullptr
  * @tc.desc     Function test
  */
-HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegisterEmcRescueNetInfoCallback_0100, Function | MediumTest | Level2)
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegEmcResNetInfoCallback_0100, Function | MediumTest | Level2)
 {
     AccessToken token;
     if (NetworkSearchTest::telephonyService_ == nullptr) {
