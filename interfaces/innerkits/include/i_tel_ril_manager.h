@@ -290,6 +290,7 @@ public:
         int32_t slotId, int32_t enable, int32_t chgThresh, const AppExecFwk::InnerEvent::Pointer &response) = 0;
     virtual int32_t SendEmcRescueMessage(
         int32_t slotId, int32_t remoteId, std::string &message, const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t GetCurrentSerialId() = 0;
 };
 } // namespace Telephony
 } // namespace OHOS

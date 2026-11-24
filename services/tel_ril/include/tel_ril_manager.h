@@ -305,6 +305,8 @@ public:
         const AppExecFwk::InnerEvent::Pointer &response) override;
     int32_t ConfigEmcRescueRsrpReport(int32_t slotId, int32_t enable, int32_t chgThresh,
         const AppExecFwk::InnerEvent::Pointer &response) override;
+    int32_t GetCurrentSerialId() override;
+    
     /**
      * Register hdf status listener
      *
