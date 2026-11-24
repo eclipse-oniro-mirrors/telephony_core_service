@@ -435,7 +435,7 @@ void NetworkSearchHandler::RegisterRilUnsolEvents()
             telRilManager->RegisterCoreNotify(
                 slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS, nullptr);
             telRilManager->RegisterCoreNotify(
-                slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED, nullptr);               
+                slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED, nullptr);           
     }
 }
 
@@ -525,8 +525,9 @@ void NetworkSearchHandler::UnregisterEvents()
             telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_STATUS);
             telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_NET_GROUP);
             telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP);
-            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS);
-            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED); 
+            telRilManager->UnRegisterCoreNotify(
+                slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS);
+            telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED);
         }
     }
 #ifdef CORE_SERVICE_SATELLITE
