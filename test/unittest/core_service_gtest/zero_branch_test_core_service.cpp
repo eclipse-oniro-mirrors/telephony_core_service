@@ -468,7 +468,8 @@ HWTEST_F(CoreServiceBranchTest, Telephony_CoreService_Stub_004, Function | Mediu
     DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
     DelayedSingleton<CoreService>::GetInstance()->OnRemoteRequest(code, data1, reply1, option1);
     std::string version;
-    EXPECT_GE(DelayedSingleton<CoreService>::GetInstance()->GetBasebandVersion(SLOT_ID, version), TELEPHONY_ERR_SUCCESS);
+    EXPECT_GE(
+        DelayedSingleton<CoreService>::GetInstance()->GetBasebandVersion(SLOT_ID, version), TELEPHONY_ERR_SUCCESS);
 }
 
 /**
