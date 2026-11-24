@@ -1427,9 +1427,9 @@ static void NativeEmcRescueServiceCallBack(napi_env env, napi_status status, voi
                 NapiUtil::CreateErrorMessageWithErrorCode(env, error.errorMessage, error.errorCode));
             TELEPHONY_LOGI("promise failed result = %{public}d", ret);
         }
-    } else if (asyncContext->callbackRef != nullptr){
+    } else if (asyncContext->callbackRef != nullptr) {
         napi_value callbackValue[ARRAY_INDEX_THIRD] = { 0 };
-        if (asyncContext->resolved == TELEPHONY_SUCCESS){
+        if (asyncContext->resolved == TELEPHONY_SUCCESS) {
             callbackValue[ARRAY_INDEX_FIRST] = NapiUtil::CreateUndefined(env);
             napi_create_int32(env, asyncContext->result, &callbackValue[ARRAY_INDEX_SECOND]);
         } else {
