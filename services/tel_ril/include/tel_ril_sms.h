@@ -50,7 +50,8 @@ public:
     int32_t DelCdmaSimMessage(int32_t cdmaIndex, const AppExecFwk::InnerEvent::Pointer &response);
     int32_t UpdateCdmaSimMessage(
         int32_t cdmaIndex, int32_t state, std::string pdu, const AppExecFwk::InnerEvent::Pointer &response);
-    int32_t SendEmcRescueMessage(int32_t remotedId, std::string &message, const AppExecFwk::InnerEvent::Pointer &result);
+    int32_t SendEmcRescueMessage(
+        int32_t remotedId, std::string &message, const AppExecFwk::InnerEvent::Pointer &result);
     int32_t SendGsmSmsResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
         const HDI::Ril::V1_1::SendSmsResultInfo &iSendSmsResultInfo);
     int32_t SendCdmaSmsResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
