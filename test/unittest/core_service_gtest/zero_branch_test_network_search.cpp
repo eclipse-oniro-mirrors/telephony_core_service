@@ -2246,7 +2246,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_007, Function | Med
     emcRescueControl->networkSearchManager_ = networkSearchManager;
     emcRescueControl->HandleEmcRescueAppTerminated(pkg);
 
-    auto manager = std::make_shared<NetworkSearchManager>(nullptr, nullptr); 
+    auto manager = std::make_shared<NetworkSearchManager>(nullptr, nullptr);
     std::weak_ptr<NetworkSearchManager> validManager(manager);
     emcRescueControl->networkSearchManager_ = validManager;
     emcRescueControl->HandleEmcRescueAppTerminated(pkg);
@@ -2338,7 +2338,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_002, Function | Me
 {
     auto emcRescueObserver = std::make_shared<EmcRescueModeObserver>();
     OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_ON_EXT);
-    EXPECT_EQ(emcRescueObserver->IsEnableSearchFirstBoot(), false); 
+    EXPECT_EQ(emcRescueObserver->IsEnableSearchFirstBoot(), false);
     emcRescueObserver->emcRescueStatusObserver_ = nullptr;
     emcRescueObserver->UnRegisterObserver();
     auto statusObserver = std::make_shared<EmcRescueStatusObserver>();
