@@ -38,8 +38,8 @@ public:
 class DataShareReadyEventSubscriber : public OHOS::EventFwk::CommonEventSubscriber {
 public:
     explicit DataShareReadyEventSubscriber(
-        const OHOS::EventFwk::CommonEventSubscribeInfo &info) :
-        OHOS::EventFwk::CommonEventSubscriber(info) {}
+        const OHOS::EventFwk::CommonEventSubscribeInfo &info)
+        : OHOS::EventFwk::CommonEventSubscriber(info) {}
     ~DataShareReadyEventSubscriber() = default;
     void OnReceiveEvent(const OHOS::EventFwk::CommonEventData &data) override;
 };
