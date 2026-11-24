@@ -255,7 +255,7 @@ void EmcRescueModeControlProcess(const uint8_t *data, size_t size)
     emcRescueControl->StartEmcRescueService(ueId);
     emcRescueControl->DisableSimAccountStatus();
     emcRescueControl->RecoverSimAccountStatus();
-    std::string s ="test";
+    std::string s = "test";
     emcRescueControl->callingPkg_ = s;
     emcRescueControl->HandleEmcRescueAppTerminated(s);
     emcRescueControl->GetCallingPkgName();
