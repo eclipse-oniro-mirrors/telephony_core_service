@@ -43,7 +43,7 @@ const int INVALID_ID = -1;
 const std::string SWTICH_OFF_EXT = "false";
 const std::string SWTICH_OFF = "0";
 const std::string SWTICH_ON = "1";
-const std::string EMC_RESUCE_PRODUCT_SWITCH= "const.emergencycommunication.enable_rescue";
+const std::string EMC_RESUCE_PRODUCT_SWITCH = "const.emergencycommunication.enable_rescue";
 const int32_t ACTIVE_USER_ID = 100;
 const int32_t CELLULAR_MODE = 0;
 
@@ -141,7 +141,7 @@ bool EmcRescueModeObserver::IsEnableSearchFirstBoot()
     TELEPHONY_LOGI("IsEnableSearchFirstBoot enter");
     std::string productSwitch = OHOS::system::GetParameter(
         EMC_RESUCE_PRODUCT_SWITCH, SWTICH_OFF_EXT);
-    if (productSwitch == SWTICH_OFF_EXT ) {
+    if (productSwitch == SWTICH_OFF_EXT) {
         TELEPHONY_LOGI("IsEnableSearchFirstBoot productSwitch off");
         return false;
     }
