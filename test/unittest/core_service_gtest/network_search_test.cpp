@@ -2462,11 +2462,11 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegImsRegInfoCallback_0900
 }
 
 /**
- * @tc.number   Telephony_NetworkSearch_UnRegisterEmcRescueNetInfoCallback_0100
- * @tc.name     Unregister emc rescue net info callback 
+ * @tc.number   Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0100
+ * @tc.name     Unregister emc rescue net info callback
  * @tc.desc     Function test
  */
-HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegisterEmcRescueNetInfoCallback_0100, Function | MediumTest | Level2)
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0100, Function | MediumTest | Level2)
 {
     AccessToken token;
     if (NetworkSearchTest::telephonyService_ == nullptr) {
@@ -2480,11 +2480,11 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegisterEmcRescueNetInfoCa
 }
 
 /**
- * @tc.number   Telephony_NetworkSearch_UnRegisterEmcRescueNetInfoCallback_0200
+ * @tc.number   Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0200
  * @tc.name     Unregister emc rescue net info callback, but the callback it not registed
  * @tc.desc     Function test
  */
-HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegisterEmcRescueNetInfoCallback_0200, Function | MediumTest | Level2)
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0200, Function | MediumTest | Level2)
 {
     AccessToken token;
     if (NetworkSearchTest::telephonyService_ == nullptr) {
