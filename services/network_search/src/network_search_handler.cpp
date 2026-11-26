@@ -435,7 +435,7 @@ void NetworkSearchHandler::RegisterRilUnsolEvents()
             telRilManager->RegisterCoreNotify(
                 slotId_, shared_from_this(), RadioEvent::RADIO_CURRENT_EMC_RESCUE_CALLS, nullptr);
             telRilManager->RegisterCoreNotify(
-                slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED, nullptr);           
+                slotId_, shared_from_this(), RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED, nullptr);
     }
 }
 
