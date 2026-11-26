@@ -1431,27 +1431,6 @@ void TelRilTest::UpdateRilCmCdmaSmsTest(int32_t slotId, std::shared_ptr<AppExecF
 }
 
 /**
- * @brief SendEmcRescueMessage
- *
- * @param handler
- */
-void TelRilTest::SendEmcRescueMessageTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
-{
-    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE);
-    auto event = AppExecFwk::InnerEvent::Get(eventId);
-    ASSERT_NE(event, nullptr);
-    ASSERT_NE(telRilManager_, nullptr);
-    event->SetOwner(handler);
-    int32_t remoteId = 0;
-    std::string message = "test";
-    TELEPHONY_LOGI("TelRilTest::SendEmcRescueMessageTest -->");
-    telRilManager_->SendEmcRescueMessage(slotId, remoteId, message, event);
-    TELEPHONY_LOGI("TelRilTest::SendEmcRescueMessageTest --> finished");
-    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
-    ASSERT_TRUE(syncResult);
-}
-
-/**
  * @brief Set apn initialization information
  *
  * @param handler
