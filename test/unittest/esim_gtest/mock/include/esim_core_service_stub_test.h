@@ -575,13 +575,7 @@ public:
         return 0;
     }
 
-    int32_t RegisterEmcRescueNetInfoCallback(int32_t type,
-        const sptr<EmcRescueNetInfoCallback> &callback) override
-    {
-        return 0;
-    }
-
-    int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type) override
+    int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback) override
     {
         return 0;
     }
