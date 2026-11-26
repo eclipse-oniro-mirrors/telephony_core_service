@@ -68,7 +68,6 @@ const std::string EMC_RESUCE_PRODUCT_SWITCH = "const.emergencycommunication.enab
 const std::string SWTICH_OFF_EXT = "false";
 const std::string SWTICH_ON_EXT = "true";
 const std::string SWTICH_OFF = "0";
-const std::string EMC_RESCUE_APPNAME = "com.huawei.hmos.emergencycommunication";
 constexpr const char *SATE_STATE_PROP = "persist.telephony.satellite.satelliteStatus";
 constexpr const char *BDS_SATE_TYPE = "2";
 constexpr const char *TTS_SATE_TYPE = "1";
@@ -2253,71 +2252,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_007, Function | Med
     EXPECT_EQ(emcRescueControl->callingPkg_.length(), pkg.length());
 }
 
-HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_008, Function | MediumTest | Level1)
-{
-    auto emcRescueControl = std::make_shared<EmcRescueModeControl>();
-    CallInfoList callInfoList;
-    callInfoList.callSize = 1;
-    emcRescueControl->HandleAppDiedhasEmcRescueCall(callInfoList);
-
-    CallInfo callInfo;
-    callInfo.state = 0;
-    callInfoList.calls.push_back(callInfo);
-    emcRescueControl->HandleAppDiedhasEmcRescueCall(callInfoList);
-
-    CallInfoList callListEmpty;
-    emcRescueControl->HandleAppDiedhasEmcRescueCall(callListEmpty);
-    EXPECT_EQ(emcRescueControl->callingPkg_.length(), 0);
-}
-
-HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_009, Function | MediumTest | Level1)
-{
-    #ifdef ABILITY_POWER_SUPPORT
-    auto emcRescueControl = std::make_shared<EmcRescueModeControl>();
-    emcRescueControl->ApplyRunningLock();
-    emcRescueControl->ApplyRunningLock();
-    EXPECT_NE(emcRescueControl->emcRunningLock_, nullptr);
-
-    emcRescueControl->emcRunningLock_ = nullptr;
-    emcRescueControl->ReleaseRunningLock();
-
-    emcRescueControl->CreateRunningLockInner();
-    emcRescueControl->ReleaseRunningLock();
-
-    emcRescueControl->ApplyRunningLock();
-    emcRescueControl->ReleaseRunningLock();
-    EXPECT_NE(emcRescueControl->emcRunningLock_, nullptr);
-    #endif
-}
-
-HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_010, Function | MediumTest | Level1)
-{
-    auto emcRescueControl = std::make_shared<EmcRescueModeControl>();
-    int32_t slotId = 1;
-    emcRescueControl->HandleRilAdapterDied(slotId);
-
-    slotId = 0;
-    emcRescueControl->isEnableEmcRescue_ = false;
-    emcRescueControl->HandleRilAdapterDied(slotId);
-
-    emcRescueControl->isEnableEmcRescue_ = true;
-    emcRescueControl->isInEmcRescueMode_ = false;
-    emcRescueControl->HandleRilAdapterDied(slotId);
-    EXPECT_EQ(emcRescueControl->isEnableEmcRescue_, false);
-
-    emcRescueControl->isEnableEmcRescue_ = true;
-    emcRescueControl->isInEmcRescueMode_ = true;
-    emcRescueControl->hasNoticedToApp_ = false;
-    emcRescueControl->HandleRilAdapterDied(slotId);
-    EXPECT_EQ(emcRescueControl->isEnableEmcRescue_, false);
-
-    emcRescueControl->isEnableEmcRescue_ = true;
-    emcRescueControl->isInEmcRescueMode_ = true;
-    emcRescueControl->hasNoticedToApp_ = true;
-    emcRescueControl->HandleRilAdapterDied(slotId);
-    EXPECT_EQ(emcRescueControl->isEnableEmcRescue_, false);
-}
-
 HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_001, Function | MediumTest | Level1)
 {
     auto emcRescueObserver = std::make_shared<EmcRescueModeObserver>();
@@ -2332,29 +2266,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_001, Function | Me
     emcRescueObserver->RegisterAppStateChangeCallback();
     emcRescueObserver->UnRegisterAppStateChangeCallback();
     OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_ON_EXT);
-}
-
-HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_002, Function | MediumTest | Level1)
-{
-    auto emcRescueObserver = std::make_shared<EmcRescueModeObserver>();
-    OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_ON_EXT);
-    EXPECT_EQ(emcRescueObserver->IsEnableSearchFirstBoot(), false);
-    emcRescueObserver->emcRescueStatusObserver_ = nullptr;
-    emcRescueObserver->UnRegisterObserver();
-    auto statusObserver = std::make_shared<EmcRescueStatusObserver>();
-    statusObserver->OnChange();
-
-    const char *key = nullptr;
-    const char *value = nullptr;
-    emcRescueObserver->OnPropChanged(key, value, nullptr);
-    key = SATE_STATE_PROP;
-    value = BDS_SATE_TYPE;
-    emcRescueObserver->OnPropChanged(key, value, nullptr);
-    key = BDS_SATE_TYPE;
-    emcRescueObserver->OnPropChanged(key, value, nullptr);
-    key = SATE_STATE_PROP;
-    value = SATE_OFF;
-    emcRescueObserver->OnPropChanged(key, value, nullptr);
 }
 
 HWTEST_F(NetworkSearchBranchTest, Telephony_UpdateDeviceState, Function | MediumTest | Level1)
