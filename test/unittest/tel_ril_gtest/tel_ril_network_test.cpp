@@ -509,7 +509,7 @@ HWTEST_F(TelRilTest, Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0101, Functi
 HWTEST_F(TelRilTest, Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0201, Function | MediumTest | Level3)
 {
     ASSERT_TRUE(
-        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT), 
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT),
             SLOT_ID_1, GetHandler()));
 }
 #endif // TEL_TEST_UNSUPPORT
