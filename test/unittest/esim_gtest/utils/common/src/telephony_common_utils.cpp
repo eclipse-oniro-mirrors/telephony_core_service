@@ -47,7 +47,7 @@ bool ConvertStrToLong(const std::string &str, int64_t &value, uint8_t base)
 
 std::string GetBundleName()
 {
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string bundleName = "";
     TelephonyPermission::GetBundleNameByUid(uid, bundleName);
     if (bundleName.empty()) {
@@ -98,4 +98,4 @@ int32_t GetTokenID()
     return static_cast<int32_t>(IPCSkeleton::GetCallingTokenID());
 }
 } // namespace Telephony
-} // namespace OHOS
+} // namespace OHOS
