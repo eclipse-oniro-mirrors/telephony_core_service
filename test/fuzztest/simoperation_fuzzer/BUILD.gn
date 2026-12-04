@@ -71,7 +71,7 @@ ohos_fuzztest("SimOperationFuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
