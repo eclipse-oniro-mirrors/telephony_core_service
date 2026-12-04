@@ -338,6 +338,16 @@ enum class SimType {
     ESIM,
 };
 
+enum class CarrierType : int32_t {
+    UNKNOWN = 0,
+    CHINA_MOBILE,
+    CHINA_UNICOM,
+    CHINA_NET,
+    CHINA_BROADCASTING,
+    TEST_NET,
+    OVERSEAS,
+};
+
 struct SimLabel {
     SimType simType = SimType::PSIM;
     int32_t index = 0;
@@ -345,6 +355,28 @@ struct SimLabel {
     bool operator==(const SimLabel &p)const
     {
         return (this->simType == p.simType && (p.simType ==SimType::ESIM || this->index == p.index));
+    }
+
+    bool operator>(const SimLabel &p) const
+    {
+        if (this->simType == SimType::PSIM && p.simType == SimType::ESIM) {
+            return false;
+        }
+        if (this->simType == SimType::ESIM && p.simType == SimType::PSIM) {
+            return true;
+        }
+        return this->index > p.index;
+    }
+    
+    bool operator<(const SimLabel &p) const
+    {
+        if (this->simType == SimType::PSIM && p.simType == SimType::ESIM) {
+            return true;
+        }
+        if (this->simType == SimType::ESIM && p.simType == SimType::PSIM) {
+            return false;
+        }
+        return this->index < p.index;
     }
 };
 
@@ -498,6 +530,34 @@ struct IccAccountInfo : public Parcelable {
     {
         return (slotIndex == p.slotIndex && simId == p.simId);
     }
+};
+
+struct SimCardInfo {
+    std::string iccId = "";
+    std::string efust = "";
+    std::string imsi = "";
+    std::string gid1 = "";
+    std::string gid2 = "";
+    std::string spn = "";
+    std::string ehplmn = "";
+    int32_t plmnLength = 0;
+    int32_t phyCard = -1;
+    int32_t lsi = -1;
+    CarrierType carrierType = CarrierType::UNKNOWN;
+    SimLabel simlabel;
+};
+
+struct CardFileDetectData {
+    int32_t phyCard;
+    int32_t lsi;
+    int32_t mncLen;
+    std::string iccId;
+    std::string efust;
+    std::string imsi;
+    std::string gid1;
+    std::string gid2;
+    std::string spn;
+    std::string ehplmn;
 };
 } // namespace Telephony
 } // namespace OHOS

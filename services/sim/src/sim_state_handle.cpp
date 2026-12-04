@@ -23,11 +23,13 @@
 #ifdef CORE_SERVICE_SUPPORT_ESIM
 #include "esim_service_client.h"
 #include "esim_controller.h"
+#include "reset_response.h"
 #endif
 #include "hilog/log.h"
 #include "if_system_ability_manager.h"
 #include "inner_event.h"
 #include "iservice_registry.h"
+#include "multi_sim_helper.h"
 #include "radio_event.h"
 #ifdef CORE_SERVICE_SATELLITE
 #include "satellite_service_client.h"
@@ -49,6 +51,14 @@
 using namespace OHOS::EventFwk;
 namespace OHOS {
 namespace Telephony {
+    static const std::string ESIM_SUPPORT_PARAM = "const.ril.esim_type";
+static const std::string SUPPORT_ESIM_MEP = "const.ril.sim.esim_support_mep";
+static constexpr const char* TYPE_ESIM_3_SEL_2 = "3";
+static const std::string TYPE_ESIM_ONLY = "6";
+static const std::string GSM_SIM_ATR = "gsm.sim.hw_atr";
+static constexpr int32_t MAX_INNER_SLOT_NUM = 4;
+static const int32_t CARD_ATR_LEN = 65;
+
 const std::map<uint32_t, SimStateHandle::Func> SimStateHandle::memberFuncMap_ = {
     { MSG_SIM_UNLOCK_PIN_DONE,
         [](SimStateHandle *handle, int32_t slotId, const AppExecFwk::InnerEvent::Pointer &event) {
@@ -450,7 +460,7 @@ void SimStateHandle::HandleSimAbsent(int32_t slotId)
 void SimStateHandle::ProcessNewSimStatus(int newSimStatus)
 {
     if (newSimStatus == ICC_CONTENT_UNKNOWN) {
-        if (CoreManagerInner::GetInstance().IsEsim(slotId_)) {
+        if (IsEsim() && modemInitDone_) {
             if (oldSimStatus_ == ICC_CONTENT_READY) {
                 CoreManagerInner::GetInstance().CheckIfNeedSwitchMainSlotId(true);
             }
@@ -669,6 +679,12 @@ void SimStateHandle::GetSimCardData(int32_t slotId, const AppExecFwk::InnerEvent
             return;
         }
     }
+    std::shared_lock<ffrt::shared_mutex> lck(specifiedIccidMutex_);
+    if (!specifiedIccid_.empty() && specifiedIccid_ != iccState.iccid_) {
+        TELEPHONY_LOGE("slot%{public}d specifiedIccid_ and iccid is not same", slotId);
+        return;
+    }
+    lck.unlock();
     ProcessIccCardState(iccState, slotId, modemInitDone);
 }
 
@@ -897,19 +913,25 @@ void SimStateHandle::SimStateEscape(
             break;
         case ICC_CONTENT_READY:
             externalState_ = SimState::SIM_STATE_READY;
-            observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_READY, slotId);
+            if (observerHandler_ != nullptr) {
+                observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_READY, slotId);
+            }
             PublishSimStateEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SIM_STATE_CHANGED, ICC_STATE_READY, "");
             break;
         case ICC_CONTENT_PIN:
             externalState_ = SimState::SIM_STATE_LOCKED;
             reason = LockReason::SIM_PIN;
-            observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_LOCKED, slotId);
+            if (observerHandler_ != nullptr) {
+                observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_LOCKED, slotId);
+            }
             PublishSimStateEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SIM_STATE_CHANGED, ICC_STATE_PIN, "");
             break;
         case ICC_CONTENT_PUK:
             externalState_ = SimState::SIM_STATE_LOCKED;
             reason = LockReason::SIM_PUK;
-            observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_LOCKED, slotId);
+            if (observerHandler_ != nullptr) {
+                observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_LOCKED, slotId);
+            }
             PublishSimStateEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SIM_STATE_CHANGED, ICC_STATE_PUK, "");
             break;
         default:
@@ -961,7 +983,9 @@ void SimStateHandle::NotifySimLock(int slotId)
 {
     externalState_ = SimState::SIM_STATE_LOCKED;
     CoreServiceHiSysEvent::WriteSimStateBehaviorEvent(slotId, static_cast<int32_t>(externalState_));
-    observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_SIMLOCK);
+    if (observerHandler_ != nullptr) {
+        observerHandler_->NotifyObserver(RadioEvent::RADIO_SIM_STATE_SIMLOCK);
+    }
     PublishSimStateEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SIM_STATE_CHANGED, ICC_STATE_SIMLOCK, "");
 }
 
@@ -1007,7 +1031,9 @@ void SimStateHandle::CardTypeEscape(int32_t simType, int slotId)
     if (externalType_ != cardTypeStorage) {
         TELEPHONY_LOGI("will to NotifyIccCardTypeChange at oldSimType[%{public}d] != newSimType[%{public}d]",
             cardTypeStorage, externalType_);
+        if (observerHandler_ != nullptr) {
         observerHandler_->NotifyObserver(RadioEvent::RADIO_CARD_TYPE_CHANGE);
+    }
     } else {
         TELEPHONY_LOGI("do not NotifyIccCardTypeChange at oldSimType[%{public}d] == newSimType[%{public}d]",
             cardTypeStorage, externalType_);
@@ -1016,6 +1042,10 @@ void SimStateHandle::CardTypeEscape(int32_t simType, int slotId)
 
 void SimStateHandle::RegisterCoreNotify(const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
+    if (observerHandler_ == nullptr) {
+        TELEPHONY_LOGE("observerHandler_ is null");
+        return;
+    }
     switch (what) {
         case RadioEvent::RADIO_SIM_STATE_CHANGE:
             TELEPHONY_LOGI("SimStateHandle::RegisterIccStateChanged()");
@@ -1061,6 +1091,10 @@ void SimStateHandle::RegisterCoreNotify(const std::shared_ptr<AppExecFwk::EventH
 
 void SimStateHandle::UnRegisterCoreNotify(const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what)
 {
+    if (observerHandler_ == nullptr) {
+        TELEPHONY_LOGE("observerHandler_ is null");
+        return;
+    }
     switch (what) {
         case RadioEvent::RADIO_SIM_STATE_CHANGE:
             TELEPHONY_LOGI("SimStateHandle::UnregisterIccStateChanged()");
@@ -1154,7 +1188,7 @@ int32_t SimStateHandle::SetIccCardState(int32_t slotId, int32_t simStatus)
     IccState iccState;
     iccState.simType_ = ICC_UNKNOWN_TYPE;
     iccState.simStatus_ = simStatus;
-    ProcessIccCardState(iccState, slotId, modemInitDone_);
+    ProcessIccCardState(iccState, slotId, true);
     return TELEPHONY_ERR_SUCCESS;
 }
 
@@ -1187,6 +1221,55 @@ inline void SimStateHandle::ProcessMatchSimTimeoutTimer(int32_t slotId)
     if (operatorConfigHisysevent != nullptr) {
         operatorConfigHisysevent->ReportMatchSimChr(slotId);
     }
+}
+
+void SimStateHandle::SetSpecifiedIccidBySlotId(std::string &iccid)
+{
+    TELEPHONY_LOGI("SimStateHandle::SetSpecifiedIccidBySlotId slotId:%{public}d", slotId_);
+    std::unique_lock<ffrt::shared_mutex> lck(specifiedIccidMutex_);
+    specifiedIccid_ = iccid;
+}
+
+bool SimStateHandle::IsSupportedEsim()
+{
+    std::string esimType = OHOS::system::GetParameter(ESIM_SUPPORT_PARAM, "");
+    bool isEsim3Sel2 = (esimType == TYPE_ESIM_3_SEL_2 && slotId_ == SIM_SLOT_1);
+    bool isEsimOnly = (esimType == TYPE_ESIM_ONLY && slotId_ == SIM_SLOT_0);
+    bool isSupportEsimMep = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
+    if (isEsim3Sel2 || isEsimOnly || isSupportEsimMep) {
+        return true;
+    }
+    return false;
+}
+ 
+bool SimStateHandle::IsEsim()
+{
+#ifdef CORE_SERVICE_SUPPORT_ESIM
+    if (slotId_ >= MAX_INNER_SLOT_NUM || !IsSupportedEsim()) {
+        return false;
+    }
+    std::string propAtr = "";
+    propAtr = slotId_ == SIM_SLOT_0 ? GSM_SIM_ATR : GSM_SIM_ATR + std::to_string(slotId_);
+    char buf[CARD_ATR_LEN + 1] = {0};
+    GetParameter(propAtr.c_str(), "", buf, CARD_ATR_LEN);
+    std::string cardAtr(buf);
+    if (cardAtr.empty()) {
+        TELEPHONY_LOGE("card atr is empty.");
+        return false;
+    }
+ 
+    ResetResponse resetResponse;
+    if (!resetResponse.AnalysisAtrData(cardAtr)) {
+        TELEPHONY_LOGE("analysis card atr failed, slotId: %{public}d", slotId_);
+        return false;
+    }
+    const bool isEsim = MultiSimHelper::IsEsimSlot(slotId_, resetResponse.IsEuiccAvailable());
+    TELEPHONY_LOGI("SimStateHandle IsEsim slot%{public}d isEsim: %{public}s",
+        slotId_, isEsim ? "true" : "false");
+    return isEsim;
+#else
+    return false;
+#endif
 }
 } // namespace Telephony
 } // namespace OHOS

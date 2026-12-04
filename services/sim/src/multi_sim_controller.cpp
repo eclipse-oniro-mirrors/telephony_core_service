@@ -34,10 +34,6 @@
 #include "telephony_ext_wrapper.h"
 #include "multi_sim_helper.h"
 
-#ifdef  CORE_SERVICE_SUPPORT_ESIM
-#include "reset_response.h"
-#endif
-
 namespace OHOS {
 namespace Telephony {
 const int64_t DELAY_TIME = 1000;
@@ -66,6 +62,7 @@ constexpr int32_t ESIM_INDEX_UNKNOWN = -1;
 static constexpr int32_t SLOT_ID_0 = 0;
 static constexpr int32_t SLOT_ID_1 = 1;
 static constexpr int32_t SLOT_ID_2 = 2;
+static constexpr int32_t SLOT_ID_3 = 3;
 static const std::string PARAM_SIMID = "simId";
 static const std::string PARAM_SET_PRIMARY_STATUS = "setDone";
 static const std::string PARAM_SET_PRIMARY_IS_USER_SET = "isUserSet";
@@ -84,9 +81,6 @@ constexpr int32_t WAIT_FOR_SINGLE_PRIMARY_SLOT_TIMEOUT = 5 * 1000;
 constexpr int32_t WAIT_FOR_SIM_SLOT_MAPPING_TIMEOUT = 5 * 1000;
 const std::string RIL_SET_PRIMARY_SLOT_SUPPORTED = "const.vendor.ril.set_primary_slot_support";
 static const std::string SIM_LABEL_STATE_PROP = "persist.ril.sim_switch";
-static const std::string GSM_SIM_ATR = "gsm.sim.hw_atr";
-static const std::string GSM_SIM_ATR1 = "gsm.sim.hw_atr1";
-static const std::string GSM_SIM_ATR2 = "gsm.sim.hw_atr2";
 static const std::string IS_SIMSLOTS_MAPPING_PROP = "persist.telephony.is_simslots_mapping";
 static const std::string INVALID_ICCID = "INVALID_ICCID";
 static const std::string ESIM_SUPPORT_PARAM = "const.ril.esim_type";
@@ -125,7 +119,7 @@ void MultiSimController::Init()
     if (multiSimHelper_ == nullptr) {
         multiSimHelper_ = std::make_shared<MultiSimHelper>();
     }
-    maxCount_ = SIM_SLOT_COUNT;
+    maxCount_ = SIM_SLOT_COUNT_MD + 1;
     isSetActiveSimInProgress_.resize(maxCount_, 0);
     setPrimarySlotRemainCount_.resize(maxCount_, RETRY_TIMES);
     refreshLocalCacheRemainCount_ = RETRY_TIMES;
@@ -133,6 +127,8 @@ void MultiSimController::Init()
     isRilSetPrimarySlotSupport_ =
         system::GetBoolParameter(RIL_SET_PRIMARY_SLOT_SUPPORTED, false);
     isSupportEsimMep_ = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
+    lastSimIccid_.resize(maxCount_, "");
+    tstsMode_ = OHOS::system::GetIntParameter("persist.telephony.tsts_mode", 0);
     TELEPHONY_LOGI("Create SimRdbHelper count = %{public}d", maxCount_);
 }
 
@@ -169,6 +165,9 @@ bool MultiSimController::ForgetAllData(int32_t slotId)
     } else {
         isNeedUpdateSimLabel = !IsSimSlotsMapping() && !(slotId == 1 && simLabelState != PSIM1_PSIM2) &&
                                  !IsEsim(slotId) && !isSimSlotsMapping_[slotId];
+    }
+    if (tstsMode_ && slotId == SIM_SLOT_2) {
+        isNeedUpdateSimLabel = true;
     }
     bool isUpdateActiveState = !IsSimSlotsMapping();
     isSimSlotsMapping_[slotId] = false;
@@ -220,7 +219,11 @@ void MultiSimController::AddExtraManagers(std::shared_ptr<Telephony::SimStateMan
     if (static_cast<int>(simStateManager_.size()) == SIM_SLOT_COUNT) {
         simStateManager_.push_back(simStateManager);
         simFileManager_.push_back(simFileManager);
-        isSetActiveSimInProgress_.push_back(0);
+        {
+            std::unique_lock<ffrt::mutex> lock(activeSimInProgressMutex_);
+            isSetActiveSimInProgress_.push_back(0);
+        }
+
         maxCount_ = MAX_SLOT_COUNT;
         size_t count = localCacheInfo_.size();
         TELEPHONY_LOGI("localCacheInfo_.size() = %{public}lu, maxCount_ = %{public}d",
@@ -330,7 +333,10 @@ void MultiSimController::ReCheckPrimary()
 bool MultiSimController::IsAllCardsReady()
 {
     std::shared_lock<ffrt::shared_mutex> lock(simStateManagerMutex_);
-    for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+    for (int32_t i = 0; i < SIM_SLOT_COUNT_REAL; i++) {
+        if (i == SIM_SLOT_2) {
+            continue;
+        }
         if (simStateManager_[i] != nullptr && (simStateManager_[i]->GetSimState() == SimState::SIM_STATE_UNKNOWN
             || simStateManager_[i]->GetSimState() == SimState::SIM_STATE_NOT_PRESENT)) {
             TELEPHONY_LOGI("slotId %{public}d not ready", i);
@@ -349,7 +355,10 @@ bool MultiSimController::IsAllCardsReady()
 bool MultiSimController::IsAllModemInitDone()
 {
     std::shared_lock<ffrt::shared_mutex> lock(simStateManagerMutex_);
-    for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+    for (int32_t i = 0; i < SIM_SLOT_COUNT_REAL + 1; i++) {
+        if (i == SIM_SLOT_2) {
+            continue;
+        }
         if (simStateManager_[i] != nullptr && !(simStateManager_[i]->IsModemInitDone())) {
             TELEPHONY_LOGI("slotId %{public}d modem init not done", i);
             unInitModemSlotId_ = i;
@@ -400,7 +409,10 @@ bool MultiSimController::IsAllCardsLoaded()
         TELEPHONY_LOGI("there is no card loaded");
         return false;
     }
-    for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+    for (int32_t i = 0; i < SIM_SLOT_COUNT_REAL; i++) {
+        if (i == SIM_SLOT_2) {
+            continue;
+        }
         if (localCacheInfo_[i].iccId.empty()) {
             TELEPHONY_LOGI("slotId %{public}d not loaded", i);
             return false;
@@ -418,7 +430,7 @@ bool MultiSimController::InitIccId(int slotId)
     std::string newIccId = Str16ToStr8(simFileManager_[slotId]->GetSimIccId());
     if (newIccId.empty()) {
         TELEPHONY_LOGI("iccid is empty.");
-        newIccId = "emptyiccid" + std::to_string(slotId);
+        return false;
     }
     if (simDbHelper_ == nullptr) {
         TELEPHONY_LOGE("failed by nullptr");
@@ -433,6 +445,10 @@ bool MultiSimController::InitIccId(int slotId)
     }
     if (!simRdbInfo.iccId.empty()) { // already have this card, reactive it
         TELEPHONY_LOGI("old sim insert, slotId%{public}d", slotId);
+        if (simRdbInfo.isEsim && !IsEsim(slotId)) {
+            TELEPHONY_LOGE("slot%{public}d isEsim not same, stop update sim account", slotId);
+            return false;
+        }
         result = UpdateDataByIccId(slotId, newIccId);
         HILOG_COMM_INFO("result is %{public}d", result);
     } else { // insert a new data for new IccId
@@ -448,6 +464,9 @@ bool MultiSimController::InitIccId(int slotId)
         result = UpdateDBActiveByIccId(newIccId, static_cast<int32_t>(isActive));
     }
     HILOG_COMM_INFO("result is %{public}d", result);
+    if (slotId < maxCount_) {
+        lastSimIccid_[slotId] = newIccId;
+    }
     return true;
 }
 
@@ -483,6 +502,26 @@ int32_t MultiSimController::UpdateDataByIccId(int slotId, const std::string &new
     return simDbHelper_->UpdateDataByIccId(newIccId, values);
 }
 
+int32_t MultiSimController::SwapM0M2SimCards(int32_t slotId)
+{
+    return TELEPHONY_EXT_WRAPPER.SwapM0M2SimCards(slotId);
+}
+
+int32_t MultiSimController::SwapTwoModemSimCards(int32_t slotId)
+{
+    return TELEPHONY_EXT_WRAPPER.SwapTwoModemSimCards(slotId);
+}
+
+int32_t MultiSimController::NeedSwitchSimCard(int32_t slotId)
+{
+    if (!IsValidData(slotId)) {
+        TELEPHONY_LOGE("no sim card");
+        return TELEPHONY_ERR_NO_SIM_CARD;
+    }
+    slotId = SwapTwoModemSimCards(slotId);
+    return SetTargetPrimarySlotId(true, slotId);
+}
+
 int32_t MultiSimController::InsertData(int slotId, const std::string &newIccId)
 {
     if (simDbHelper_ == nullptr) {
@@ -492,7 +531,7 @@ int32_t MultiSimController::InsertData(int slotId, const std::string &newIccId)
     int32_t simLabelState = OHOS::system::GetIntParameter(SIM_LABEL_STATE_PROP, PSIM1_PSIM2);
     int simLabelIndex = PSIM1;
     if (isSupportEsimMep_) {
-        simLabelIndex = GetPsimLabelIndex(slotId);
+        simLabelIndex = multiSimHelper_->GetPsimLabelIndex(slotId);
     } else {
         if ((slotId == 0 && simLabelState == PSIM2_ESIM) || (slotId == 1 && simLabelState == PSIM1_PSIM2)) {
             simLabelIndex = PSIM2;
@@ -621,6 +660,24 @@ void MultiSimController::GetSimLabelIdxFromAllLocalCache(int32_t &simLabelIdx, i
     simLabelIdx = simIdx > 0 ? simIdx : ESIM1;
 }
 
+void MultiSimController::GetLastSimLabel(int32_t slotId, SimLabel &simLabel)
+{
+    if (slotId >= maxCount_) {
+        TELEPHONY_LOGE("GetLastSimLabel Out of range, slotId %{public}d", slotId);
+        return;
+    }
+    for (const auto& simInfo : allLocalCacheInfo_) {
+        if (simInfo.simLabelIndex <= 0) {
+            break;
+        }
+        if ((simInfo.iccId == lastSimIccid_[slotId]) && simInfo.isEsim) {
+            simLabel.simType = SimType::ESIM;
+            simLabel.index = simInfo.simLabelIndex;
+            break;
+        }
+    }
+}
+
 int32_t MultiSimController::GetSimLabel(int32_t slotId, SimLabel &simLabel)
 {
     std::string esimType = OHOS::system::GetParameter(ESIM_SUPPORT_PARAM, "");
@@ -648,28 +705,17 @@ int32_t MultiSimController::GetSimLabel(int32_t slotId, SimLabel &simLabel)
     } else {
         bool isEsim = false;
         if (isSupportEsimMep_) {
-            simLabel.index = GetPsimLabelIndex(slotId);
+            simLabel.index = multiSimHelper_->GetPsimLabelIndex(slotId);
+            GetLastSimLabel(slotId, simLabel);
         } else {
             if ((slotId == 0 && simLabelState == PSIM2_ESIM) || (slotId == 1 && simLabelState == PSIM1_PSIM2)) {
                 simLabel.index = PSIM2;
             }
         }
     }
-    TELEPHONY_LOGI("GetSimLabel slotId:%{public}d, simLabel.index = %{public}d", slotId, simLabel.index);
+    TELEPHONY_LOGI("GetSimLabel slotId:%{public}d, index:%{public}d, simType:%{public}d", slotId, simLabel.index,
+        static_cast<int>(simLabel.simType));
     return TELEPHONY_ERR_SUCCESS;
-}
-
-int32_t MultiSimController::GetPsimLabelIndex(int slotId)
-{
-    int32_t simLabelState = OHOS::system::GetIntParameter(SIM_LABEL_STATE_PROP, PSIM1_PSIM2);
-    if (!(IsEsim(slotId))) {
-        if (simLabelState == PSIM1_PSIM2) {
-            return slotId == 0 ? PSIM1 : PSIM2;
-        } else {
-            return simLabelState == PSIM1_ESIM ? PSIM1 : PSIM2;
-        }
-    }
-    return ESIM_INDEX_UNKNOWN;
 }
 
 bool MultiSimController::InitShowNumber(int slotId)
@@ -764,6 +810,10 @@ void MultiSimController::SortCache()
     for (size_t j = 0; j < count; j++) {
         HILOG_COMM_INFO(
             "index = %{public}d j = %{public}lu", localCacheInfo_[j].slotIndex, static_cast<unsigned long>(j));
+        if (localCacheInfo_[j].slotIndex < 0 || localCacheInfo_[j].slotIndex >= maxCount_) {
+            TELEPHONY_LOGE("SortCache slotIndex out of range: %{public}d", localCacheInfo_[j].slotIndex);
+            continue;
+        }
         sortCache[localCacheInfo_[j].slotIndex] = localCacheInfo_[j];
     }
     localCacheInfo_ = sortCache;
@@ -789,8 +839,9 @@ void MultiSimController::SortAllCache()
     for (size_t j = 0; j < count; j++) {
         TELEPHONY_LOGI(
             "index = %{public}d j = %{public}lu", allLocalCacheInfo_[j].slotIndex, static_cast<unsigned long>(j));
-        if (allLocalCacheInfo_[j].simId - 1 < static_cast<int>(sortCache.size())) {
-            sortCache[allLocalCacheInfo_[j].simId - 1] = allLocalCacheInfo_[j];
+        if (allLocalCacheInfo_[j].simId - 1 >= 0 && allLocalCacheInfo_[j].simId - 1 <
+            static_cast<int>(sortCache.size())) {
+                sortCache[allLocalCacheInfo_[j].simId - 1] = allLocalCacheInfo_[j];
         }
     }
     allLocalCacheInfo_ = sortCache;
@@ -888,14 +939,14 @@ void MultiSimController::UpdateSubState(int32_t slotId, int32_t enable)
         TELEPHONY_LOGI("TELEPHONY_EXT_WRAPPER UpdateSubState slotId %{public}d enable: %{public}d", slotId, enable);
         TELEPHONY_EXT_WRAPPER.updateSubState_(slotId, enable);
     }
-    isSetActiveSimInProgress_[slotId] = 0;
+    UpdateActiveSimInProgress(slotId, 0);
 }
 
 int32_t MultiSimController::UpdateDBSetActiveResult(int32_t slotId, int32_t enable, int32_t curSimId)
 {
     if (simDbHelper_ == nullptr) {
         TELEPHONY_LOGE("failed by nullptr");
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     DataShare::DataShareValuesBucket values;
@@ -904,7 +955,7 @@ int32_t MultiSimController::UpdateDBSetActiveResult(int32_t slotId, int32_t enab
     int32_t result = simDbHelper_->UpdateDataBySimId(curSimId, values);
     if (result == INVALID_VALUE) {
         TELEPHONY_LOGE("failed by database");
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_DATABASE_WRITE_FAIL;
     }
     return TELEPHONY_ERR_SUCCESS;
@@ -915,13 +966,13 @@ int32_t MultiSimController::UpdataCacheSetActiveState(int32_t slotId, int32_t en
     std::unique_lock<ffrt::shared_mutex> lock(mutex_);
     if (static_cast<uint32_t>(slotId) >= localCacheInfo_.size()) {
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_ARGUMENT_INVALID;
     }
     localCacheInfo_[slotId].isActive = enable;
     if (curSimId - 1 >= static_cast<int>(allLocalCacheInfo_.size()) || curSimId - 1 < 0) {
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_ARRAY_OUT_OF_BOUNDS;
     }
     allLocalCacheInfo_[curSimId - 1].isActive = enable;
@@ -932,7 +983,7 @@ int32_t MultiSimController::UpdataCacheSetActiveState(int32_t slotId, int32_t en
 
 int32_t MultiSimController::SetActiveCommonSim(int32_t slotId, int32_t enable, bool force, int32_t curSimId)
 {
-    isSetActiveSimInProgress_[slotId] = 1;
+    UpdateActiveSimInProgress(slotId, 1);
     std::unique_lock<ffrt::mutex> lck(activeSimMutex_);
     while (isSetPrimarySlotIdInProgress_) {
         TELEPHONY_LOGI("isSetSimSlotInProgress_ is true, waiting");
@@ -944,7 +995,7 @@ int32_t MultiSimController::SetActiveCommonSim(int32_t slotId, int32_t enable, b
     if (!SetActiveSimToRil(slotId, ENTITY_CARD, enable)) {
         CoreServiceHiSysEvent::WriteSetActiveSimFaultEvent(
             slotId, SimCardErrorCode::SET_ACTIVESIM_ERROR, "SetActiveSimToRil failure");
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_RIL_CMD_FAIL;
     }
     if (force) {
@@ -962,7 +1013,7 @@ int32_t MultiSimController::SetActiveCommonSim(int32_t slotId, int32_t enable, b
     std::unique_lock<ffrt::shared_mutex> lock(mutex_);
     if (static_cast<uint32_t>(slotId) >= localCacheInfo_.size()) {
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
-        isSetActiveSimInProgress_[slotId] = 0;
+        UpdateActiveSimInProgress(slotId, 0);
         return TELEPHONY_ERR_ARGUMENT_INVALID;
     }
     localCacheInfo_[slotId].isActive = enable;
@@ -984,8 +1035,8 @@ int32_t MultiSimController::SetActiveSim(int32_t slotId, int32_t enable, bool fo
         return TELEPHONY_ERR_NO_SIM_CARD;
     }
     int curSimId = 0;
-    if ((GetTargetSimId(slotId, curSimId) != TELEPHONY_ERR_SUCCESS) && !IsEsim(slotId)) {
-        TELEPHONY_LOGE("failed by out of range");
+    if (((GetTargetSimId(slotId, curSimId) != TELEPHONY_ERR_SUCCESS) && !IsEsim(slotId)) || curSimId <= 0) {
+        TELEPHONY_LOGE("failed by out of range, curSimId: %{public}d", curSimId);
         return TELEPHONY_ERR_ARGUMENT_INVALID;
     }
     int32_t ret = SetActiveCommonSim(slotId, enable, force, curSimId);
@@ -1007,14 +1058,14 @@ int32_t MultiSimController::SetActiveSimSatellite(int32_t slotId, int32_t enable
         TELEPHONY_LOGE("failed by out of range");
         return TELEPHONY_ERR_ARGUMENT_INVALID;
     }
-    isSetActiveSimInProgress_[slotId] = ACTIVE_SIM_IN_PROGRESS;
+    UpdateActiveSimInProgress(slotId, ACTIVE_SIM_IN_PROGRESS);
     if (force) {
         UpdateSubState(slotId, enable);
         return TELEPHONY_ERR_SUCCESS;
     }
     if (simDbHelper_ == nullptr) {
         TELEPHONY_LOGE("failed by nullptr");
-        isSetActiveSimInProgress_[slotId] = ACTIVE_SIM_NOT_IN_PROGRESS;
+        UpdateActiveSimInProgress(slotId, ACTIVE_SIM_NOT_IN_PROGRESS);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     DataShare::DataShareValuesBucket values;
@@ -1023,13 +1074,13 @@ int32_t MultiSimController::SetActiveSimSatellite(int32_t slotId, int32_t enable
     int32_t result = simDbHelper_->UpdateDataBySimId(curSimId, values);
     if (result == INVALID_VALUE) {
         TELEPHONY_LOGE("failed by database");
-        isSetActiveSimInProgress_[slotId] = ACTIVE_SIM_NOT_IN_PROGRESS;
+        UpdateActiveSimInProgress(slotId, ACTIVE_SIM_NOT_IN_PROGRESS);
         return TELEPHONY_ERR_DATABASE_WRITE_FAIL;
     }
     std::unique_lock<ffrt::shared_mutex> lock(mutex_);
     if (static_cast<uint32_t>(slotId) >= localCacheInfo_.size()) {
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
-        isSetActiveSimInProgress_[slotId] = ACTIVE_SIM_NOT_IN_PROGRESS;
+        UpdateActiveSimInProgress(slotId, ACTIVE_SIM_NOT_IN_PROGRESS);
         return TELEPHONY_ERR_ARGUMENT_INVALID;
     }
     localCacheInfo_[slotId].isActive = enable;
@@ -1062,6 +1113,7 @@ void MultiSimController::CheckIfNeedSwitchMainSlotId(bool isUserSet)
 {
     if ((IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED) &&
         CoreManagerInner::GetInstance().IsSatelliteEnabled()) || IsSimSlotsMapping()) {
+        RemoveEvent(WAIT_FOR_ALL_CARDS_READY_EVENT);
         SendEvent(MultiSimController::WAIT_FOR_ALL_CARDS_READY_EVENT, WAIT_FOR_SIM_SLOT_MAPPING_TIMEOUT);
         TELEPHONY_LOGW("satelliteStatusOn or simslots is mapping, no need check main slotId");
         return;
@@ -1093,7 +1145,7 @@ void MultiSimController::CheckIfNeedSwitchMainSlotId(bool isUserSet)
         }
     } else {
         int32_t firstActivedSlotId = GetFirstActivedSlotId();
-        if (!IsValidSlotId(firstActivedSlotId)) {
+        if (!IsValidSlotId(firstActivedSlotId) || firstActivedSlotId == SIM_SLOT_3) {
             return;
         }
         TELEPHONY_LOGI("single card active, need to set slot%{public}d primary", firstActivedSlotId);
@@ -1140,7 +1192,7 @@ int32_t MultiSimController::GetDefaultMainSlotByIccId()
 
 bool MultiSimController::IsValidSlotId(int32_t slotId)
 {
-    return ((slotId >= DEFAULT_SIM_SLOT_ID) && (slotId < SIM_SLOT_COUNT));
+    return ((slotId >= DEFAULT_SIM_SLOT_ID) && (slotId <= SIM_SLOT_COUNT_MD));
 }
 
 bool MultiSimController::SetActiveSimToRil(int32_t slotId, int32_t type, int32_t enable)
@@ -1390,7 +1442,7 @@ void MultiSimController::RefreshSimManagerCache()
 {
     auto simManager = simManager_.lock();
     if (simManager != nullptr) {
-        for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+        for (int32_t i = 0; i <= SIM_SLOT_COUNT_MD; i++) {
             simManager->RefreshCache(i);
         }
     }
@@ -1404,7 +1456,7 @@ void MultiSimController::SetSimManagerPtr(std::weak_ptr<SimManager> simManager)
 void MultiSimController::ObtainDualSimCardStatus()
 {
     std::shared_lock<ffrt::shared_mutex> lock(simStateManagerMutex_);
-    for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+    for (int32_t i = 0; i <= SIM_SLOT_COUNT_MD; i++) {
         if (simStateManager_[i] != nullptr) {
             simStateManager_[i]->ObtainIccStatus();
         }
@@ -1415,7 +1467,7 @@ void MultiSimController::SetInSenseSwitchPhase(bool flag)
 {
     TELEPHONY_LOGI("SetInSenseSwitchPhase to %{public}d", flag);
     std::shared_lock<ffrt::shared_mutex> lock(simStateManagerMutex_);
-    for (int32_t i = 0; i < SIM_SLOT_COUNT; i++) {
+    for (int32_t i = 0; i <= SIM_SLOT_COUNT_MD; i++) {
         if (simStateManager_[i] != nullptr) {
             simStateManager_[i]->SetInSenseSwitchPhase(flag);
         }
@@ -1438,6 +1490,10 @@ bool MultiSimController::IsSetPrimarySlotIdAllowed()
 
 int32_t MultiSimController::SetPrimarySlotId(int32_t slotId, bool isUserSet)
 {
+    TELEPHONY_LOGI("set primary slotId:%{public}d, isUserSet:%{public}d", slotId, isUserSet);
+    if (slotId == SIM_SLOT_3) {
+        return NeedSwitchSimCard(SIM_SLOT_3);
+    }
     if (isUserSet && isRilSetPrimarySlotSupport_) {
         return SetPrimarySlotIdWithoutModemReboot(slotId);
     }
@@ -1453,6 +1509,7 @@ int32_t MultiSimController::SetPrimarySlotId(int32_t slotId, bool isUserSet)
         radioProtocolController_->GetRadioProtocolModemId(slotId) == MODEM_ID_0) {
         TELEPHONY_LOGI("The current slot is the main slot, no need to set primary slot");
         SavePrimarySlotIdInfo(slotId);
+        std::unique_lock<ffrt::mutex> lock(setPrimarySlotRemainCountMutex_);
         setPrimarySlotRemainCount_[slotId] = RETRY_TIMES;
         RemoveEvent(MultiSimController::SET_PRIMARY_SLOT_RETRY_EVENT);
         return TELEPHONY_ERR_SUCCESS;
@@ -1471,26 +1528,37 @@ int32_t MultiSimController::SetPrimarySlotId(int32_t slotId, bool isUserSet)
         ResumePrimaryCardInfo(oldPrimarySlotId, oldMainCardIccId);
         TELEPHONY_LOGE("SetRadioProtocol failed");
         SetPrimarySlotIdDone(false);
-        if (setPrimarySlotRemainCount_[slotId] > 0) {
-            SendEvent(MultiSimController::SET_PRIMARY_SLOT_RETRY_EVENT, slotId, DELAY_TIME);
-            TELEPHONY_LOGI("SetPrimarySlotId retry remain %{public}d, slotId = %{public}d",
-                setPrimarySlotRemainCount_[slotId], slotId);
-            setPrimarySlotRemainCount_[slotId]--;
-        }
+        RetrySetPrimarySlotId(slotId);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     SendMainCardBroadCast(slotId);
     SetDefaultCellularDataSlotId(slotId);
     SetPrimarySlotIdDone(false);
+    std::unique_lock<ffrt::mutex> lock(setPrimarySlotRemainCountMutex_);
     setPrimarySlotRemainCount_[slotId] = RETRY_TIMES;
     RemoveEvent(MultiSimController::SET_PRIMARY_SLOT_RETRY_EVENT);
     return TELEPHONY_ERR_SUCCESS;
+}
+
+void MultiSimController::RetrySetPrimarySlotId(int32_t slotId)
+{
+    std::unique_lock<ffrt::mutex> lock(setPrimarySlotRemainCountMutex_);
+    if (setPrimarySlotRemainCount_[slotId] > 0) {
+        SendEvent(MultiSimController::SET_PRIMARY_SLOT_RETRY_EVENT, slotId, DELAY_TIME);
+        TELEPHONY_LOGI("SetPrimarySlotId retry remain %{public}d, slotId = %{public}d",
+            setPrimarySlotRemainCount_[slotId], slotId);
+        setPrimarySlotRemainCount_[slotId]--;
+    }
 }
 
 void MultiSimController::SavePrimaryCardInfo(int32_t slotId)
 {
     lastPrimarySlotId_ = slotId;
     SetParameter(PRIMARY_SLOTID_KEY.c_str(), std::to_string(slotId).c_str());
+    if (slotId < 0 || slotId >= static_cast<int32_t>(simFileManager_.size())) {
+        TELEPHONY_LOGE("SavePrimaryCardInfo slotId out of range %{public}d", slotId);
+        return;
+    }
     if (simFileManager_[slotId] == nullptr) {
         TELEPHONY_LOGE("simFileManager_ is null slotId is %{public}d", slotId);
         return;
@@ -1533,7 +1601,10 @@ void MultiSimController::ResetSetPrimarySlotRemain(int32_t slotId)
         return;
     }
     TELEPHONY_LOGI("ResetSetPrimarySlotRemain, slotId = %{public}d", slotId);
-    setPrimarySlotRemainCount_[slotId] = RETRY_TIMES;
+    {
+        std::unique_lock<ffrt::mutex> lock(setPrimarySlotRemainCountMutex_);
+        setPrimarySlotRemainCount_[slotId] = RETRY_TIMES;
+    }
     RemoveEvent(MultiSimController::SET_PRIMARY_SLOT_RETRY_EVENT);
 }
 
@@ -1595,24 +1666,21 @@ void MultiSimController::SendMainCardBroadCast(int32_t slotId)
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
         return;
     }
-    if (localCacheInfo_[slotId].simId == primarySimId_) {
+    if (localCacheInfo_[slotId].simId == primarySimId_ && slotId == primarySlotId_) {
         TELEPHONY_LOGE("no need to AnnouncePrimarySimIdChanged");
         return;
     }
     primarySimId_ = localCacheInfo_[slotId].simId;
+    primarySlotId_ = slotId;
     lock.unlock();
     TELEPHONY_LOGI("Announce main simId %{public}d", primarySimId_);
-    AnnouncePrimarySimIdChanged(primarySimId_);
+    multiSimHelper_->AnnouncePrimarySimIdChanged(primarySimId_, slotId);
 }
 
 void MultiSimController::SendDefaultCellularDataBroadCast(int32_t slotId)
 {
     if (localCacheInfo_.empty() || static_cast<uint32_t>(slotId) >= localCacheInfo_.size()) {
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
-        return;
-    }
-    if (localCacheInfo_[slotId].simId == defaultCellularSimId_) {
-        TELEPHONY_LOGE("no need to AnnouncePrimarySimIdChanged");
         return;
     }
     defaultCellularSimId_ = localCacheInfo_[slotId].simId;
@@ -1870,16 +1938,6 @@ bool MultiSimController::AnnounceDefaultCellularDataSimIdChanged(int32_t simId)
     return PublishSimFileEvent(want, eventCode, eventData);
 }
 
-bool MultiSimController::AnnouncePrimarySimIdChanged(int32_t simId)
-{
-    AAFwk::Want want;
-    want.SetParam(PARAM_SIMID, simId);
-    want.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_SIM_CARD_DEFAULT_MAIN_SUBSCRIPTION_CHANGED);
-    int32_t eventCode = EVENT_CODE;
-    std::string eventData(DEFAULT_MAIN_SIMID_CHANGED);
-    return PublishSimFileEvent(want, eventCode, eventData);
-}
-
 bool MultiSimController::PublishSimFileEvent(const AAFwk::Want &want, int eventCode, const std::string &eventData)
 {
     EventFwk::CommonEventData data;
@@ -1979,6 +2037,15 @@ void MultiSimController::GetRadioProtocol(int32_t slotId)
     radioProtocolController_->GetRadioProtocol(slotId);
 }
 
+int32_t MultiSimController::GetRadioProtocolSlotIdByModemId(int32_t modemId)
+{
+    if (radioProtocolController_ == nullptr) {
+        TELEPHONY_LOGE("radioProtocolController_ is nullptr");
+        return INVALID_VALUE;
+    }
+    return radioProtocolController_->GetRadioProtocolSlotIdByModemId(modemId);
+}
+
 int32_t MultiSimController::IsSatelliteSupported()
 {
     char satelliteSupported[SYSPARA_SIZE] = { 0 };
@@ -1989,6 +2056,7 @@ int32_t MultiSimController::IsSatelliteSupported()
 
 bool MultiSimController::IsSetActiveSimInProgress(int32_t slotId)
 {
+    std::unique_lock<ffrt::mutex> lock(activeSimInProgressMutex_);
     if (static_cast<uint32_t>(slotId) >= isSetActiveSimInProgress_.size()) {
         TELEPHONY_LOGE("invalid slotId %{public}d", slotId);
         return false;
@@ -2028,6 +2096,8 @@ int32_t MultiSimController::SetPrimarySlotIdWithoutModemReboot(int32_t slotId)
     SavePrimarySlotIdInfo(slotId);
     SetPrimarySlotIdDone(true);
     RemoveEvent(RIL_SET_PRIMARY_SLOT_TIMEOUT_EVENT);
+    targetPrimarySlotId_ = INVALID_VALUE;
+    TELEPHONY_LOGI("target primary slotId:%{public}d", targetPrimarySlotId_);
     return TELEPHONY_ERR_SUCCESS;
 }
 
@@ -2102,34 +2172,7 @@ void MultiSimController::ProcessRilSetPrimarySlotResponse(bool result)
 
 bool MultiSimController::IsEsim(int32_t slotId)
 {
-#ifdef CORE_SERVICE_SUPPORT_ESIM
-    if (!CoreManagerInner::GetInstance().IsSupported(slotId)) {
-        return false;
-    }
-    std::string propAtr = "";
-    propAtr = (slotId == SLOT_ID_0) ? GSM_SIM_ATR : propAtr;
-    propAtr = (slotId == SLOT_ID_1) ? GSM_SIM_ATR1 : propAtr;
-    propAtr = (slotId == SLOT_ID_2) ? GSM_SIM_ATR2 : propAtr;
-    if (propAtr.empty()) {
-        TELEPHONY_LOGE("slotId %{public}d invalid, can't get atr prop.", slotId);
-        return false;
-    }
-
-    char buf[CARD_ATR_LEN + 1] = {0};
-    GetParameter(propAtr.c_str(), "", buf, CARD_ATR_LEN);
-    std::string cardAtr(buf);
-    if (cardAtr.empty()) {
-        TELEPHONY_LOGE("card atr is empty.");
-        return false;
-    }
-
-    ResetResponse resetResponse;
-    resetResponse.AnalysisAtrData(cardAtr);
-    TELEPHONY_LOGI("slot%{public}d isEsim: %{public}s", slotId, resetResponse.IsEuiccAvailable() ? "true" : "false");
-    return resetResponse.IsEuiccAvailable();
-#else
-    return false;
-#endif
+    return multiSimHelper_->IsEsim(slotId);
 }
 
 bool MultiSimController::IsSimSlotsMapping()
@@ -2220,6 +2263,14 @@ int32_t MultiSimController::UpdateDBActiveByIccId(const std::string iccId, int32
         return TELEPHONY_ERR_DATABASE_WRITE_FAIL;
     }
     return TELEPHONY_ERR_SUCCESS;
+}
+
+void MultiSimController::UpdateActiveSimInProgress(int32_t slotId, int32_t enable)
+{
+    std::unique_lock<ffrt::mutex> lock(activeSimInProgressMutex_);
+    if (slotId >= SIM_SLOT_0 && static_cast<uint32_t>(slotId) < isSetActiveSimInProgress_.size()) {
+        isSetActiveSimInProgress_[slotId] = enable;
+    }
 }
 } // namespace Telephony
 } // namespace OHOS

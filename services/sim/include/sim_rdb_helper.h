@@ -64,6 +64,7 @@ public:
     virtual int32_t UpdateOpKeyInfo();
     virtual bool IsDataShareError();
     virtual void ResetDataShareError();
+    virtual bool IsMaintenanceMode();
 
 private:
     std::shared_ptr<TelephonyDataHelper> mTelephonyDatahelper = DelayedSingleton<TelephonyDataHelper>::GetInstance();
@@ -80,6 +81,7 @@ private:
         std::shared_ptr<DataShare::DataShareHelper> dataShareHelper, const DataShare::DataSharePredicates &predicates);
     virtual void SaveDataToBean(std::shared_ptr<DataShare::DataShareResultSet> result, SimRdbInfo &simBean);
 
+    virtual void SaveDataToBeanEx(std::shared_ptr<DataShare::DataShareResultSet> result, SimRdbInfo &simBean);
 private:
     enum class DefaultCardType {
         MAIN,

@@ -158,7 +158,7 @@ std::vector<uint8_t> Asn1Utils::HexStrToBytes(const std::string& hexStr)
 
 bool Asn1Utils::BytesToInt(const std::vector<uint8_t> &src, uint32_t offset, uint32_t length, int32_t &valInt)
 {
-    if (length > HEX_STR_MAX_LENGTH || (offset + length) > src.size()) {
+    if (length > HEX_STR_MAX_LENGTH || offset >= src.size() || length > src.size() - offset) {
         TELEPHONY_LOGE("length(%{public}d) or offset(%{public}d) is invalid.", length, offset);
         return false;
     }
@@ -246,6 +246,7 @@ uint8_t Asn1Utils::CountTrailingZeros(const uint8_t value)
     }
 
     uint32_t valueTemp = ((static_cast<uint32_t>(value)) & MAX_UINT8);
+    valueTemp &= (~valueTemp) + 1;
     // The number of bits occupied by non-zero values
     uint8_t nonZeroBitCount = static_cast<uint8_t>(NONZERO_OCCUPIED_BITS);
     if ((valueTemp & static_cast<uint32_t>(MASK_BYTES_ONE_BYTE)) != 0) {

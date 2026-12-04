@@ -35,6 +35,7 @@ const int64_t DELAY_TIME = 1000;
 const int64_t DELAY_THREE_SECONDS = 3000;
 const int64_t RETRY_TIME = 3 * 60 * 1000;
 const int32_t ACTIVE_USER_ID = 100;
+const int32_t MAINTENANCE_USER_ID = 10736;
 static constexpr int32_t SIM_ACCOUNT_LOADED_SEND = 1;
 const int INIT_TIMES = 3;
 const int INIT_DATA_TIMES = 10;
@@ -60,9 +61,10 @@ MultiSimMonitor::~MultiSimMonitor()
 
 void MultiSimMonitor::Init()
 {
+    tstsMode_ = OHOS::system::GetIntParameter("persist.telephony.tsts_mode", 0);
     TELEPHONY_LOGD("init");
-    isSimAccountLoaded_.resize(SIM_SLOT_COUNT, 0);
-    initDataRemainCount_.resize(SIM_SLOT_COUNT, INIT_DATA_TIMES);
+    isSimAccountLoaded_.resize(SIM_SLOT_COUNT_MD + 1, 0);
+    initDataRemainCount_.resize(SIM_SLOT_COUNT_MD + 1, INIT_DATA_TIMES);
     initEsimDataRemainCount_ = INIT_DATA_TIMES;
     initRebootDetectRemainCount_.resize(SIM_SLOT_COUNT, INIT_DATA_TIMES);
     std::lock_guard<ffrt::shared_mutex> lock(controller_->loadedSimCardInfoMutex_);
@@ -220,7 +222,7 @@ int32_t MultiSimMonitor::CheckUpdateOpcVersion()
 {
     if (TELEPHONY_EXT_WRAPPER.checkOpcVersionIsUpdate_ != nullptr &&
         TELEPHONY_EXT_WRAPPER.updateOpcVersion_ != nullptr) {
-        std::lock_guard<std::mutex> lock(mutexForData_);
+        std::unique_lock<ffrt::mutex> lock(mutexForData_);
         if (TELEPHONY_EXT_WRAPPER.checkOpcVersionIsUpdate_()) {
             TELEPHONY_LOGI("need update config");
             SetBlockLoadOperatorConfig(true);
@@ -243,7 +245,7 @@ void MultiSimMonitor::SetBlockLoadOperatorConfig(bool isBlockLoadOperatorConfig)
     if (!isBlockLoadOperatorConfig) {
         return;
     }
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId <= SIM_SLOT_COUNT_MD; slotId++) {
         std::string key = "";
         SetParameter(key.append(IS_BLOCK_LOAD_OPERATORCONFIG).append(std::to_string(slotId)).c_str(), "true");
     }
@@ -253,7 +255,7 @@ bool MultiSimMonitor::GetBlockLoadOperatorConfig()
 {
     std::string key = "";
     char isBlockLoadOperatorConfig[SYSPARA_SIZE] = {0};
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId <= SIM_SLOT_COUNT_MD; slotId++) {
         key.clear();
         key.append(IS_BLOCK_LOAD_OPERATORCONFIG).append(std::to_string(slotId));
         GetParameter(key.c_str(), "false", isBlockLoadOperatorConfig, SYSPARA_SIZE);
@@ -294,7 +296,7 @@ void MultiSimMonitor::InitData(int32_t slotId)
     }
     // InitData is triggered when the sim card file changes.
     // However, it should not be excuted when the eSIM profile is disabled.
-    if ((simStateManager_[slotId]->GetSimState() == SimState::SIM_STATE_UNKNOWN) && controller_->IsEsim(slotId)) {
+    if (simStateManager_[slotId]->GetSimState() <= SimState::SIM_STATE_NOT_PRESENT) {
         TELEPHONY_LOGE("MultiSimMonitor::InitData not init when esim is deactivated");
         return;
     }
@@ -511,7 +513,7 @@ void MultiSimMonitor::SubscribeUserSwitch()
 void MultiSimMonitor::OnDataShareReady(int32_t userId)
 {
     isDataShareReady_ = true;
-    if (lastUserId_ != -1 || userId == ACTIVE_USER_ID) {
+    if (lastUserId_ != -1 || userId != -1) {
         CheckDataShareError();
         CheckSimNotifyRegister();
         CheckSimPresentWhenReboot();
@@ -543,7 +545,7 @@ void MultiSimMonitor::UserSwitchEventSubscriber::OnUserSwitched(int32_t userId)
 
 void MultiSimMonitor::UpdateUserIdRecord(int32_t userId, bool &isRecord)
 {
-    std::lock_guard<std::mutex> lock(mutexForUserId_);
+    std::unique_lock<ffrt::mutex> lock(mutexForUserId_);
     for (int i = 0; i < MAX_USERID_NUM; i++) {
         if (userIdRecord_[i] == userId) {
             isRecord = true;
@@ -558,7 +560,7 @@ void MultiSimMonitor::UpdateUserIdRecord(int32_t userId, bool &isRecord)
 
 void MultiSimMonitor::ClearUserId()
 {
-    std::lock_guard<std::mutex> lock(mutexForUserId_);
+    std::unique_lock<ffrt::mutex> lock(mutexForUserId_);
     for (int i = 0; i < MAX_USERID_NUM; i++) {
         userIdRecord_[i] = 0;
     }
@@ -581,7 +583,7 @@ void MultiSimMonitor::UpdateAllSimData(int32_t userId)
 
 void MultiSimMonitor::OnUserSwitched(int32_t userId)
 {
-    if (userId == ACTIVE_USER_ID && isDataShareReady_) {
+    if (userId != -1 && isDataShareReady_) {
         CheckDataShareError();
         CheckSimNotifyRegister();
     }
@@ -610,6 +612,10 @@ void MultiSimMonitor::CheckSimPresentWhenReboot()
             }
         }
     }
+    if (tstsMode_ && (TELEPHONY_EXT_WRAPPER.notifyRebootDetectSim_)) {
+        TELEPHONY_EXT_WRAPPER.notifyRebootDetectSim_(hasCheckedSimPresent_[SIM_SLOT_0],
+            hasCheckedSimPresent_[SIM_SLOT_1]);
+    }
 }
 
 void MultiSimMonitor::CheckSimNotifyRegister()
@@ -621,10 +627,31 @@ void MultiSimMonitor::CheckSimNotifyRegister()
 
 void MultiSimMonitor::CheckDataShareError()
 {
-    if (controller_->IsDataShareError() || GetBlockLoadOperatorConfig()) {
+    if (controller_ == nullptr) {
+        TELEPHONY_LOGE("CheckDataShareError controller_ is null");
+        return;
+    }
+    if (controller_->IsDataShareError() || GetBlockLoadOperatorConfig() || IsNeedOperatorReLoad()) {
         TELEPHONY_LOGI("CheckDataShareError or GetBlockLoadOperatorConfig is true, need Reset Opkey");
         CheckOpcNeedUpdata(true);
     }
+}
+
+bool MultiSimMonitor::IsNeedOperatorReLoad()
+{
+    for (size_t slotId = 0; slotId < simFileManager_.size(); slotId++) {
+        auto simFileManager = simFileManager_[slotId].lock();
+        if (simFileManager != nullptr && simStateManager_[slotId] != nullptr) {
+            SimState currentState = simStateManager_[slotId]->GetSimState();
+            auto opKey = simFileManager->GetOpKey();
+            TELEPHONY_LOGI("currentState is %{public}d and opKey is %{public}s",
+                currentState, Str16ToStr8(opKey).data());
+            if (currentState >= SimState::SIM_STATE_READY && opKey.empty()) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void MultiSimMonitor::SetRemainCount(int remainCount)
@@ -639,7 +666,7 @@ int32_t MultiSimMonitor::RegisterSimAccountCallback(
         TELEPHONY_LOGE("callback is nullptr");
         return TELEPHONY_ERR_ARGUMENT_NULL;
     }
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     bool isExisted = false;
     for (auto &iter : listSimAccountCallbackRecord_) {
         if (iter.simAccountCallback == nullptr) {
@@ -677,7 +704,7 @@ int32_t MultiSimMonitor::UnregisterSimAccountCallback(const sptr<SimAccountCallb
         TELEPHONY_LOGE("callback is nullptr");
         return TELEPHONY_ERR_ARGUMENT_NULL;
     }
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     bool isSuccess = false;
     auto iter = listSimAccountCallbackRecord_.begin();
     for (; iter != listSimAccountCallbackRecord_.end();) {
@@ -702,7 +729,7 @@ int32_t MultiSimMonitor::UnregisterSimAccountCallback(const sptr<SimAccountCallb
 
 std::list<MultiSimMonitor::SimAccountCallbackRecord> MultiSimMonitor::GetSimAccountCallbackRecords()
 {
-    std::lock_guard<std::mutex> lock(mutexInner_);
+    std::unique_lock<ffrt::mutex> lock(mutexInner_);
     return listSimAccountCallbackRecord_;
 }
 

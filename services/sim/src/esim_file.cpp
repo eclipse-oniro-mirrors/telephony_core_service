@@ -77,17 +77,17 @@ AppExecFwk::InnerEvent::Pointer EsimFile::BuildCallerInfo(int eventId)
 ResultInnerCode EsimFile::ObtainChannelSuccessExclusive(const SimMessage msgType)
 {
     std::u16string aid = OHOS::Telephony::ToUtf16(ISDR_AID);
-    std::lock_guard<std::mutex> occupyLck(occupyChannelMutex_);
+    std::unique_lock<ffrt::mutex> occupyLck(occupyChannelMutex_);
     // The channel is in use.
     if (IsLogicChannelOpen(msgType)) {
         TELEPHONY_LOGE("The channel is in use");
         return ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_IN_USE;
     }
-
+    openChannelReady_ = false;
     ProcessEsimOpenChannel(aid, msgType);
-    std::unique_lock<std::mutex> lck(openChannelMutex_);
+    std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
     if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_OPEN_CHANNEL_FOR_ESIM),
-        [this, msgType] { return IsLogicChannelOpen(msgType); })) {
+        [this, msgType] { return openChannelReady_; })) {
         TELEPHONY_LOGE("wait cv failed!");
     }
 
@@ -106,17 +106,18 @@ ResultInnerCode EsimFile::ObtainChannelSuccessExclusive(const SimMessage msgType
  */
 ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16string &aid)
 {
-    std::lock_guard<std::mutex> lck(occupyChannelMutex_);
+    std::unique_lock<ffrt::mutex> lck(occupyChannelMutex_);
     if (!IsValidAidForAllowSameAidReuseChannel(aid)) {
         TELEPHONY_LOGE("Aid invalid");
         return ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_OTHER_AID;
     }
 
     if (!IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE)) {
+        openChannelReady_ = false;
         ProcessEsimOpenChannel(aid, MSG_ESIM_OPEN_CHANNEL_DONE);
-        std::unique_lock<std::mutex> lck(openChannelMutex_);
+        std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
         if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_SHORT_SECOND_FOR_ESIM),
-            [this]() { return IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE); })) {
+            [this]() { return openChannelReady_; })) {
             TELEPHONY_LOGE("wait cv failed!");
         }
     }
@@ -133,10 +134,10 @@ ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16st
 void EsimFile::SyncCloseChannel(const SimMessage msgType)
 {
     uint32_t tryCnt = 0;
-    std::lock_guard<std::mutex> lck(occupyChannelMutex_);
+    std::unique_lock<ffrt::mutex> lck(occupyChannelMutex_);
     while (IsLogicChannelOpen(msgType)) {
         ProcessEsimCloseChannel(msgType);
-        std::unique_lock<std::mutex> lck(closeChannelMutex_);
+        std::unique_lock<ffrt::mutex> lck(closeChannelMutex_);
         if (closeChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_CLOSE_CHANNEL_FOR_ESIM),
             [this, msgType]() { return !IsLogicChannelOpen(msgType); })) {
             break;
@@ -168,7 +169,7 @@ std::string EsimFile::ObtainEid()
         SyncCloseChannel(MSG_ESIM_OBTAIN_EID_DONE);
         return "";
     }
-    std::unique_lock<std::mutex> lock(getEidMutex_);
+    std::unique_lock<ffrt::mutex> lock(getEidMutex_);
     // wait profileInfo is ready
     isEidReady_ = false;
     if (!getEidCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
@@ -182,7 +183,7 @@ std::string EsimFile::ObtainEid()
 
 GetEuiccProfileInfoListInnerResult EsimFile::GetEuiccProfileInfoList()
 {
-    std::unique_lock<std::mutex> lck(currentChannelIdOccupiedMutex_);
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     euiccProfileInfoList_ = GetEuiccProfileInfoListInnerResult();
     euiccProfileInfoList_.result_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DEFALUT_ERROR);
     ResultInnerCode resultFlag = ObtainChannelSuccessExclusive(MSG_ESIM_REQUEST_ALL_PROFILES);
@@ -199,7 +200,7 @@ GetEuiccProfileInfoListInnerResult EsimFile::GetEuiccProfileInfoList()
         euiccProfileInfoList_.result_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
         return euiccProfileInfoList_;
     }
-    std::unique_lock<std::mutex> lock(allProfileInfoMutex_);
+    std::unique_lock<ffrt::mutex> lock(allProfileInfoMutex_);
     isAllProfileInfoReady_ = false;
     if (!allProfileInfoCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isAllProfileInfoReady_; })) {
@@ -225,7 +226,7 @@ EuiccInfo EsimFile::GetEuiccInfo()
         SyncCloseChannel(MSG_ESIM_OBTAIN_EUICC_INFO_1_DONE);
         return EuiccInfo();
     }
-    std::unique_lock<std::mutex> lock(euiccInfo1Mutex_);
+    std::unique_lock<ffrt::mutex> lock(euiccInfo1Mutex_);
     isEuiccInfo1Ready_ = false;
     if (!euiccInfo1Cv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isEuiccInfo1Ready_; })) {
@@ -342,6 +343,11 @@ bool EsimFile::ProcessRequestAllProfiles(int32_t slotId, const AppExecFwk::Inner
     for (const unsigned char tag : EUICC_PROFILE_TAGS) {
         euiccProfileTags.push_back(tag);
     }
+    bool isSupportEsimMep = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
+    if (isSupportEsimMep) {
+        euiccProfileTags.push_back(static_cast<unsigned char>(TAG_ESIM_PORT / PROFILE_DEFAULT_NUMBER));
+        euiccProfileTags.push_back(static_cast<unsigned char>(TAG_ESIM_PORT % PROFILE_DEFAULT_NUMBER));
+    }
     builder->Asn1AddChildAsBytes(TAG_ESIM_TAG_LIST, euiccProfileTags, euiccProfileTags.size());
     ApduSimIORequestInfo requestInfo;
     CommBuildOneApduReqInfo(requestInfo, builder);
@@ -366,6 +372,10 @@ void EsimFile::ProcessEsimOpenChannel(const std::u16string &aid, const SimMessag
     std::string appId = OHOS::Telephony::ToUtf8(aid);
     bool isSupportEsimMEP = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
     AppExecFwk::InnerEvent::Pointer response = BuildCallerInfo(MSG_ESIM_OPEN_CHANNEL_DONE);
+    if (response == nullptr) {
+        TELEPHONY_LOGI("ProcessEsimOpenChannel BuildCallerInfo return null");
+        return;
+    }
     if (telRilManager_ == nullptr) {
         return;
     }
@@ -391,12 +401,14 @@ bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer 
     }
     if (resultPtr->channelId <= 0) {
         TELEPHONY_LOGE("channelId is invalid!");
+        std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+        openChannelReady_ = true;
         openChannelCv_.notify_all();
         return false;
     }
 
     {
-        std::lock_guard<std::mutex> lock(openChannelMutex_);
+        std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
         TELEPHONY_LOGI("Logical channel %{public}d->%{public}d open successfully. Notifying waiting thread.",
             currentChannelId_.load(), resultPtr->channelId);
         currentChannelId_ = resultPtr->channelId;
@@ -406,10 +418,13 @@ bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer 
         // caller exits waiting, thus lock is obtained and the channel needs released
         ProcessEsimCloseSpareChannel();
         occupyChannelMutex_.unlock();
+        std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+        openChannelReady_ = true;
         openChannelCv_.notify_all();
         return false;
     }
-
+    std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+    openChannelReady_ = true;
     openChannelCv_.notify_all();
     return true;
 }
@@ -427,7 +442,7 @@ void EsimFile::ProcessEsimCloseChannel(const SimMessage msgType)
 
 bool EsimFile::ProcessEsimCloseChannelDone(const AppExecFwk::InnerEvent::Pointer &event)
 {
-    std::lock_guard<std::mutex> lock(closeChannelMutex_);
+    std::unique_lock<ffrt::mutex> lock(closeChannelMutex_);
     currentChannelId_ = 0;
     aidStr_ = u"";
     TELEPHONY_LOGI("Logical channel closed successfully. Notifying waiting thread.");
@@ -448,7 +463,7 @@ void EsimFile::ProcessEsimCloseSpareChannel()
 
 bool EsimFile::ProcessEsimCloseSpareChannelDone(const AppExecFwk::InnerEvent::Pointer &event)
 {
-    std::lock_guard<std::mutex> lock(closeChannelMutex_);
+    std::unique_lock<ffrt::mutex> lock(closeChannelMutex_);
     TELEPHONY_LOGI("Spare channel %{public}d closed successfully.", currentChannelId_.load());
     aidStr_ = u"";
     currentChannelId_ = 0;
@@ -605,9 +620,9 @@ bool EsimFile::RealProcessRequestAllProfilesDone()
     std::list<std::shared_ptr<Asn1Node>> profileNodes;
     profileRoot->Asn1GetChildren(TAG_ESIM_PROFILE_INFO, profileNodes);
     std::shared_ptr<Asn1Node> curNode = nullptr;
-    EuiccProfileInfo euiccProfileInfo = {{0}};
     euiccProfileInfoList_.profiles_.clear();
     for (auto it = profileNodes.begin(); it != profileNodes.end(); ++it) {
+        EuiccProfileInfo euiccProfileInfo = {{0}};
         curNode = *it;
         if (!curNode->Asn1HasChild(TAG_ESIM_ICCID)) {
             TELEPHONY_LOGE("Profile must have an ICCID.");
@@ -627,6 +642,11 @@ bool EsimFile::RealProcessRequestAllProfilesDone()
 
 bool EsimFile::SplitMccAndMnc(const std::string mccMnc, std::string &mcc, std::string &mnc)
 {
+    int32_t max_length = 6;
+    if (mccMnc.length() < max_length) {
+        TELEPHONY_LOGE("SplitMccAndMnc mccMnc length too short: %{public}zu", mccMnc.length());
+        return false;
+    }
     std::string mMcc(NUMBER_THREE, '\0');
     mMcc[NUMBER_ZERO] = mccMnc[NUMBER_ONE];
     mMcc[NUMBER_ONE] = mccMnc[NUMBER_ZERO];
@@ -655,6 +675,7 @@ void EsimFile::ConvertProfileInfoToApiStruct(EuiccProfile &dst, EuiccProfileInfo
     dst.state_ = static_cast<ProfileState>(src.profileState);
     dst.profileClass_ = static_cast<ProfileClass>(src.profileClass);
     dst.policyRules_ = static_cast<PolicyRules>(src.policyRules);
+    dst.portIndex = src.portIndex;
 
     // split mccMnc to mcc and mnc
     std::string mcc = "";
@@ -719,16 +740,20 @@ void EsimFile::BuildBasicProfileInfo(EuiccProfileInfo *eProfileInfo, std::shared
     BuildAdvancedProfileInfo(eProfileInfo, profileNode);
 }
 
+int32_t EsimFile::GetEsimPortIndex()
+{
+    TELEPHONY_LOGI("GetEsimPortIndex: %{public}d", esimProfile_.portIndex);
+    return esimProfile_.portIndex;
+}
+
 void EsimFile::BuildAdvancedProfileInfo(EuiccProfileInfo *eProfileInfo, std::shared_ptr<Asn1Node> &profileNode)
 {
     if (eProfileInfo == nullptr || profileNode == nullptr) {
-        TELEPHONY_LOGE("BuildAdvancedProfileInfo failed");
         return;
     }
     if (profileNode->Asn1HasChild(TAG_ESIM_PROFILE_STATE)) {
         std::shared_ptr<Asn1Node> profileStateNode = profileNode->Asn1GetChild(TAG_ESIM_PROFILE_STATE);
         if (profileStateNode == nullptr) {
-            TELEPHONY_LOGE("profileStateNode is nullptr");
             return;
         }
         int32_t ret = profileStateNode->Asn1AsInteger();
@@ -739,7 +764,6 @@ void EsimFile::BuildAdvancedProfileInfo(EuiccProfileInfo *eProfileInfo, std::sha
     if (profileNode->Asn1HasChild(TAG_ESIM_PROFILE_CLASS)) {
         std::shared_ptr<Asn1Node> profileClassNode = profileNode->Asn1GetChild(TAG_ESIM_PROFILE_CLASS);
         if (profileClassNode == nullptr) {
-            TELEPHONY_LOGE("profileClassNode is nullptr");
             return;
         }
         eProfileInfo->profileClass = profileClassNode->Asn1AsInteger();
@@ -749,7 +773,6 @@ void EsimFile::BuildAdvancedProfileInfo(EuiccProfileInfo *eProfileInfo, std::sha
     if (profileNode->Asn1HasChild(TAG_ESIM_PROFILE_POLICY_RULE)) {
         std::shared_ptr<Asn1Node> profilePolicyRuleNode = profileNode->Asn1GetChild(TAG_ESIM_PROFILE_POLICY_RULE);
         if (profilePolicyRuleNode == nullptr) {
-            TELEPHONY_LOGE("profilePolicyRuleNode is nullptr");
             return;
         }
         eProfileInfo->policyRules = profilePolicyRuleNode->Asn1AsBits();
@@ -759,10 +782,17 @@ void EsimFile::BuildAdvancedProfileInfo(EuiccProfileInfo *eProfileInfo, std::sha
         std::shared_ptr<Asn1Node> carrierPrivilegeRulesNode =
             profileNode->Asn1GetChild(TAG_ESIM_CARRIER_PRIVILEGE_RULES);
         if (carrierPrivilegeRulesNode == nullptr) {
-            TELEPHONY_LOGE("carrierPrivilegeRulesNode is nullptr");
             return;
         }
         carrierPrivilegeRulesNode->Asn1GetChildren(TAG_ESIM_REF_AR_DO, refArDoNodes);
+    }
+    if (profileNode->Asn1HasChild(TAG_ESIM_PORT)) {
+        std::shared_ptr<Asn1Node> eSIMPort = profileNode->Asn1GetChild(TAG_ESIM_PORT);
+        if (eSIMPort == nullptr) {
+            return;
+        }
+        int32_t ret = eSIMPort->Asn1AsInteger();
+        eProfileInfo->portIndex = ret;
     }
 }
 
@@ -825,7 +855,7 @@ int32_t EsimFile::DisableProfile(int32_t portIndex, const std::u16string &iccId)
         SyncCloseChannel(MSG_ESIM_DISABLE_PROFILE);
         return disableProfileResult_;
     }
-    std::unique_lock<std::mutex> lock(disableProfileMutex_);
+    std::unique_lock<ffrt::mutex> lock(disableProfileMutex_);
     isDisableProfileReady_ = false;
     if (!disableProfileCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isDisableProfileReady_; })) {
@@ -850,7 +880,7 @@ std::string EsimFile::ObtainSmdsAddress(int32_t portIndex)
         SyncCloseChannel(MSG_ESIM_OBTAIN_SMDS_ADDRESS);
         return "";
     }
-    std::unique_lock<std::mutex> lock(smdsAddressMutex_);
+    std::unique_lock<ffrt::mutex> lock(smdsAddressMutex_);
     isSmdsAddressReady_ = false;
     if (!smdsAddressCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isSmdsAddressReady_; })) {
@@ -875,7 +905,7 @@ EuiccRulesAuthTable EsimFile::ObtainRulesAuthTable(int32_t portIndex)
         SyncCloseChannel(MSG_ESIM_REQUEST_RULES_AUTH_TABLE);
         return EuiccRulesAuthTable();
     }
-    std::unique_lock<std::mutex> lock(rulesAuthTableMutex_);
+    std::unique_lock<ffrt::mutex> lock(rulesAuthTableMutex_);
     isRulesAuthTableReady_ = false;
     if (!rulesAuthTableCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isRulesAuthTableReady_; })) {
@@ -904,7 +934,7 @@ ResponseEsimInnerResult EsimFile::ObtainEuiccChallenge(int32_t portIndex)
             static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
         return responseChallengeResult_;
     }
-    std::unique_lock<std::mutex> lock(euiccChallengeMutex_);
+    std::unique_lock<ffrt::mutex> lock(euiccChallengeMutex_);
     isEuiccChallengeReady_ = false;
     if (!euiccChallengeCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isEuiccChallengeReady_; })) {
@@ -932,15 +962,20 @@ bool EsimFile::ProcessDisableProfile(int32_t slotId, const AppExecFwk::InnerEven
         return false;
     }
     builder->Asn1AddChild(subNode);
+    bool refreshFlag = true;
     bool isSupportEsimMep = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
-    builder->Asn1AddChildAsBoolean(TAG_ESIM_CTX_1, !isSupportEsimMep);
+    if (isSupportEsimMep) {
+        refreshFlag = OHOS::system::GetBoolParameter("const.ril.sim.esim_mep_refresh_flag", false);
+    }
+    builder->Asn1AddChildAsBoolean(TAG_ESIM_CTX_1, refreshFlag);
     ApduSimIORequestInfo reqInfo;
     CommBuildOneApduReqInfo(reqInfo, builder);
     if (telRilManager_ == nullptr) {
         return false;
     }
     int32_t apduResult = telRilManager_->SimTransmitApduLogicalChannel(slotId, reqInfo, responseEvent);
-    if (apduResult == TELEPHONY_ERR_FAIL) {
+    if (apduResult != TELEPHONY_ERR_SUCCESS) {
+        TELEPHONY_LOGE("ProcessDisableProfile SimTransmitApduLogicalChannel failed, result: %{public}d", apduResult);
         return false;
     }
     return true;
@@ -959,7 +994,8 @@ bool EsimFile::ProcessObtainSmdsAddress(int32_t slotId, const AppExecFwk::InnerE
         return false;
     }
     int32_t apduResult = telRilManager_->SimTransmitApduLogicalChannel(slotId, reqInfo, responseEvent);
-    if (apduResult == TELEPHONY_ERR_FAIL) {
+    if (apduResult != TELEPHONY_ERR_SUCCESS) {
+        TELEPHONY_LOGE("ProcessObtainSmdsAddress SimTransmitApduLogicalChannel failed, result: %{public}d", apduResult);
         return false;
     }
     return true;
@@ -1201,7 +1237,7 @@ std::string EsimFile::ObtainDefaultSmdpAddress()
         SyncCloseChannel(MSG_ESIM_OBTAIN_DEFAULT_SMDP_ADDRESS_DONE);
         return "";
     }
-    std::unique_lock<std::mutex> lock(obtainDefaultSmdpAddressMutex_);
+    std::unique_lock<ffrt::mutex> lock(obtainDefaultSmdpAddressMutex_);
     isObtainDefaultSmdpAddressReady_ = false;
     if (!obtainDefaultSmdpAddressCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isObtainDefaultSmdpAddressReady_; })) {
@@ -1230,7 +1266,7 @@ ResponseEsimInnerResult EsimFile::CancelSession(const std::u16string &transactio
         cancelSessionResult_.resultCode_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
         return cancelSessionResult_;
     }
-    std::unique_lock<std::mutex> lock(cancelSessionMutex_);
+    std::unique_lock<ffrt::mutex> lock(cancelSessionMutex_);
     isCancelSessionReady_ = false;
     if (!cancelSessionCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isCancelSessionReady_; })) {
@@ -1258,7 +1294,7 @@ EuiccProfile EsimFile::ObtainProfile(int32_t portIndex, const std::u16string &ic
         SyncCloseChannel(MSG_ESIM_GET_PROFILE);
         return eUiccProfile_;
     }
-    std::unique_lock<std::mutex> lock(obtainProfileMutex_);
+    std::unique_lock<ffrt::mutex> lock(obtainProfileMutex_);
     isObtainProfileReady_ = false;
     if (!obtainProfileCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isObtainProfileReady_; })) {
@@ -1334,6 +1370,11 @@ std::vector<uint8_t> EsimFile::GetProfileTagList()
     std::vector<uint8_t> getProfileTags;
     for (const unsigned char tag : EUICC_PROFILE_TAGS) {
         getProfileTags.push_back(tag);
+    }
+    bool isSupportEsimMep = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, false);
+    if (isSupportEsimMep) {
+        getProfileTags.push_back(static_cast<unsigned char>(TAG_ESIM_PORT / PROFILE_DEFAULT_NUMBER));
+        getProfileTags.push_back(static_cast<unsigned char>(TAG_ESIM_PORT % PROFILE_DEFAULT_NUMBER));
     }
     return getProfileTags;
 }
@@ -1468,7 +1509,7 @@ int32_t EsimFile::ResetMemory(ResetOption resetOption)
         SyncCloseChannel(MSG_ESIM_RESET_MEMORY);
         return resetResult_;
     }
-    std::unique_lock<std::mutex> lock(resetMemoryMutex_);
+    std::unique_lock<ffrt::mutex> lock(resetMemoryMutex_);
     isResetMemoryReady_ = false;
     if (!resetMemoryCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isResetMemoryReady_; })) {
@@ -1495,7 +1536,7 @@ int32_t EsimFile::SetDefaultSmdpAddress(const std::u16string &defaultSmdpAddress
         SyncCloseChannel(MSG_ESIM_ESTABLISH_DEFAULT_SMDP_ADDRESS_DONE);
         return setDpAddressResult_;
     }
-    std::unique_lock<std::mutex> lock(setDefaultSmdpAddressMutex_);
+    std::unique_lock<ffrt::mutex> lock(setDefaultSmdpAddressMutex_);
     isSetDefaultSmdpAddressReady_ = false;
     if (!setDefaultSmdpAddressCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isSetDefaultSmdpAddressReady_; })) {
@@ -1566,7 +1607,7 @@ bool EsimFile::IsSupported()
 
 ResponseEsimInnerResult EsimFile::SendApduData(const std::u16string &aid, const EsimApduData &apduData)
 {
-    std::unique_lock<std::mutex> lck(currentChannelIdOccupiedMutex_);
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     transApduDataResponse_ = ResponseEsimInnerResult();
     if (aid.empty()) {
         TELEPHONY_LOGE("Aid is empty");
@@ -1593,6 +1634,8 @@ ResponseEsimInnerResult EsimFile::SendApduData(const std::u16string &aid, const 
         transApduDataResponse_.resultCode_ = static_cast<int32_t>(resultFlag);
         return transApduDataResponse_;
     }
+    std::unique_lock<ffrt::mutex> lock(sendApduDataMutex_);
+    isSendApduDataReady_ = false;
     if (!ProcessSendApduData(slotId_, eventSendApduData)) {
         TELEPHONY_LOGE("ProcessSendApduData encode failed");
         SyncCloseChannel(MSG_ESIM_SEND_APUD_DATA);
@@ -1600,8 +1643,6 @@ ResponseEsimInnerResult EsimFile::SendApduData(const std::u16string &aid, const 
             static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
         return transApduDataResponse_;
     }
-    std::unique_lock<std::mutex> lock(sendApduDataMutex_);
-    isSendApduDataReady_ = false;
     if (!sendApduDataCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isSendApduDataReady_; })) {
         SyncCloseChannel(MSG_ESIM_SEND_APUD_DATA);
@@ -1760,7 +1801,7 @@ ResponseEsimBppResult EsimFile::ObtainLoadBoundProfilePackage(int32_t portIndex,
         TELEPHONY_LOGE("ProcessLoadBoundProfilePackage encode failed");
         SyncCloseChannel(MSG_ESIM_LOAD_BOUND_PROFILE_PACKAGE);
         loadBPPResult_.resultCode_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
-        return ResponseEsimBppResult();
+        return loadBPPResult_;
     }
     SyncCloseChannel(MSG_ESIM_LOAD_BOUND_PROFILE_PACKAGE);
     return loadBPPResult_;
@@ -1782,7 +1823,7 @@ EuiccNotificationList EsimFile::ListNotifications(int32_t portIndex, EsimEvent e
         SyncCloseChannel(MSG_ESIM_LIST_NOTIFICATION);
         return EuiccNotificationList();
     }
-    std::unique_lock<std::mutex> lock(listNotificationsMutex_);
+    std::unique_lock<ffrt::mutex> lock(listNotificationsMutex_);
     isListNotificationsReady_ = false;
     if (!listNotificationsCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isListNotificationsReady_; })) {
@@ -1844,7 +1885,7 @@ bool EsimFile::ProcessPrepareDownload(int32_t slotId)
 }
 
 void EsimFile::SplitSendLongData(
-    RequestApduBuild &codec, int32_t esimMessageId, std::mutex &mtx, bool &flag, std::condition_variable &cv)
+    RequestApduBuild &codec, int32_t esimMessageId, ffrt::mutex &mtx, bool &flag, ffrt::condition_variable &cv)
 {
     std::list<std::unique_ptr<ApduCommand>> apduCommandList = codec.GetCommands();
     for (const auto &cmd : apduCommandList) {
@@ -1857,7 +1898,7 @@ void EsimFile::SplitSendLongData(
         if (telRilManager_ == nullptr) {
             return;
         }
-        std::unique_lock<std::mutex> lock(mtx);
+        std::unique_lock<ffrt::mutex> lock(mtx);
         flag = false;
         telRilManager_->SimTransmitApduLogicalChannel(slotId_, reqInfo, tmpResponseEvent);
         if (!cv.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
@@ -2037,6 +2078,10 @@ void EsimFile::BuildApduForSequenceOf88(RequestApduBuild &codec, std::shared_ptr
 void EsimFile::BuildApduForSequenceOf86(RequestApduBuild &codec, std::shared_ptr<Asn1Node> &bppNode,
     std::shared_ptr<Asn1Node> &sequenceOf86)
 {
+    if (bppNode == nullptr || sequenceOf86 == nullptr) {
+        TELEPHONY_LOGE("BuildApduForSequenceOf86 bppNode sequenceOf86 is nullptr");
+        return;
+    }
     std::string hexStr;
     std::list<std::shared_ptr<Asn1Node>> elementSeqs;
     int32_t elementRes = sequenceOf86->Asn1GetChildren(TAG_ESIM_CTX_6, elementSeqs);
@@ -2370,6 +2415,7 @@ EuiccNotificationList EsimFile::RetrieveNotificationList(int32_t portIndex, Esim
 {
     esimProfile_.portIndex = portIndex;
     esimProfile_.events = events;
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     ResultInnerCode resultFlag = ObtainChannelSuccessExclusive(MSG_ESIM_RETRIEVE_NOTIFICATION_LIST);
     if (resultFlag != ResultInnerCode::RESULT_EUICC_CARD_OK) {
         TELEPHONY_LOGE("ObtainChannelSuccessExclusive failed ,%{public}d", resultFlag);
@@ -2382,7 +2428,7 @@ EuiccNotificationList EsimFile::RetrieveNotificationList(int32_t portIndex, Esim
         SyncCloseChannel(MSG_ESIM_RETRIEVE_NOTIFICATION_LIST);
         return EuiccNotificationList();
     }
-    std::unique_lock<std::mutex> lock(retrieveNotificationListMutex_);
+    std::unique_lock<ffrt::mutex> lock(retrieveNotificationListMutex_);
     isRetrieveNotificationListReady_ = false;
     if (!retrieveNotificationListCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isRetrieveNotificationListReady_; })) {
@@ -2397,6 +2443,7 @@ EuiccNotification EsimFile::ObtainRetrieveNotification(int32_t portIndex, int32_
 {
     esimProfile_.portIndex = portIndex;
     esimProfile_.seqNumber = seqNumber;
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     ResultInnerCode resultFlag = ObtainChannelSuccessExclusive(MSG_ESIM_RETRIEVE_NOTIFICATION_DONE);
     if (resultFlag != ResultInnerCode::RESULT_EUICC_CARD_OK) {
         TELEPHONY_LOGE("ObtainChannelSuccessExclusive failed ,%{public}d", resultFlag);
@@ -2409,7 +2456,7 @@ EuiccNotification EsimFile::ObtainRetrieveNotification(int32_t portIndex, int32_
         SyncCloseChannel(MSG_ESIM_RETRIEVE_NOTIFICATION_DONE);
         return EuiccNotification();
     }
-    std::unique_lock<std::mutex> lock(retrieveNotificationMutex_);
+    std::unique_lock<ffrt::mutex> lock(retrieveNotificationMutex_);
     isRetrieveNotificationReady_ = false;
     if (!retrieveNotificationCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isRetrieveNotificationReady_; })) {
@@ -2425,7 +2472,7 @@ int32_t EsimFile::RemoveNotificationFromList(int32_t portIndex, int32_t seqNumbe
     removeNotifResult_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DEFALUT_ERROR);
     esimProfile_.portIndex = portIndex;
     esimProfile_.seqNumber = seqNumber;
-
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     ResultInnerCode resultFlag = ObtainChannelSuccessExclusive(MSG_ESIM_REMOVE_NOTIFICATION);
     if (resultFlag != ResultInnerCode::RESULT_EUICC_CARD_OK) {
         TELEPHONY_LOGE("ObtainChannelSuccessExclusive failed ,%{public}d", resultFlag);
@@ -2438,7 +2485,7 @@ int32_t EsimFile::RemoveNotificationFromList(int32_t portIndex, int32_t seqNumbe
         SyncCloseChannel(MSG_ESIM_REMOVE_NOTIFICATION);
         return removeNotifResult_;
     }
-    std::unique_lock<std::mutex> lock(removeNotificationMutex_);
+    std::unique_lock<ffrt::mutex> lock(removeNotificationMutex_);
     isRemoveNotificationReady_ = false;
     if (!removeNotificationCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isRemoveNotificationReady_; })) {
@@ -2673,7 +2720,7 @@ int32_t EsimFile::DeleteProfile(const std::u16string &iccId)
         SyncCloseChannel(MSG_ESIM_DELETE_PROFILE);
         return delProfile_;
     }
-    std::unique_lock<std::mutex> lock(deleteProfileMutex_);
+    std::unique_lock<ffrt::mutex> lock(deleteProfileMutex_);
     isDeleteProfileReady_ = false;
     if (!deleteProfileCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isDeleteProfileReady_; })) {
@@ -2702,7 +2749,7 @@ int32_t EsimFile::SwitchToProfile(int32_t portIndex, const std::u16string &iccId
         SyncCloseChannel(MSG_ESIM_SWITCH_PROFILE);
         return switchResult_;
     }
-    std::unique_lock<std::mutex> lock(switchToProfileMutex_);
+    std::unique_lock<ffrt::mutex> lock(switchToProfileMutex_);
     isSwitchToProfileReady_ = false;
     if (!switchToProfileCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isSwitchToProfileReady_; })) {
@@ -2730,7 +2777,7 @@ int32_t EsimFile::SetProfileNickname(const std::u16string &iccId, const std::u16
         SyncCloseChannel(MSG_ESIM_SET_NICK_NAME);
         return setNicknameResult_;
     }
-    std::unique_lock<std::mutex> lock(setNicknameMutex_);
+    std::unique_lock<ffrt::mutex> lock(setNicknameMutex_);
     isSetNicknameReady_ = false;
     if (!setNicknameCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isSetNicknameReady_; })) {
@@ -2829,7 +2876,8 @@ bool EsimFile::ProcessSwitchToProfile(int32_t slotId, const AppExecFwk::InnerEve
     builder->Asn1AddChild(subNode);
     bool isSupportEsimMep = OHOS::system::GetBoolParameter(SUPPORT_ESIM_MEP, true);
     if (isSupportEsimMep) {
-        builder->Asn1AddChildAsBoolean(TAG_ESIM_CTX_1, false);
+        bool refreshFlag = OHOS::system::GetBoolParameter("const.ril.sim.esim_mep_refresh_flag", false);
+        builder->Asn1AddChildAsBoolean(TAG_ESIM_CTX_1, refreshFlag);
         builder->Asn1AddChildAsInteger(TAG_ESIM_CTX_2, esimProfile_.portIndex);
     } else {
         builder->Asn1AddChildAsBoolean(TAG_ESIM_CTX_1, true);
@@ -2886,7 +2934,7 @@ bool EsimFile::ProcessSetNicknameDone(const AppExecFwk::InnerEvent::Pointer &eve
 
 EuiccInfo2 EsimFile::ObtainEuiccInfo2(int32_t portIndex)
 {
-    std::unique_lock<std::mutex> lck(currentChannelIdOccupiedMutex_);
+    std::unique_lock<ffrt::mutex> lck(currentChannelIdOccupiedMutex_);
     euiccInfo2Result_ = EuiccInfo2();
     esimProfile_.portIndex = portIndex;
 
@@ -2904,7 +2952,7 @@ EuiccInfo2 EsimFile::ObtainEuiccInfo2(int32_t portIndex)
         euiccInfo2Result_.resultCode_ = static_cast<int32_t>(ResultInnerCode::RESULT_EUICC_CARD_DATA_PROCESS_ERROR);
         return euiccInfo2Result_;
     }
-    std::unique_lock<std::mutex> lock(euiccInfo2Mutex_);
+    std::unique_lock<ffrt::mutex> lock(euiccInfo2Mutex_);
     isEuiccInfo2Ready_ = false;
     if (!euiccInfo2Cv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isEuiccInfo2Ready_; })) {
@@ -2927,7 +2975,7 @@ ResponseEsimInnerResult EsimFile::AuthenticateServer(const AuthenticateConfigInf
     esimProfile_.serverCertificate = authenticateConfigInfo.serverCertificate_;
 
     std::u16string imei = u"";
-    CoreManagerInner::GetInstance().GetImei(slotId_, imei);
+    CoreManagerInner::GetInstance().GetImei(SLOT_ID_1, imei);
     esimProfile_.imei = imei;
     ResultInnerCode resultFlag = ObtainChannelSuccessExclusive(MSG_ESIM_AUTHENTICATE_SERVER);
     if (resultFlag != ResultInnerCode::RESULT_EUICC_CARD_OK) {
@@ -3036,6 +3084,10 @@ void EsimFile::GetImeiBytes(std::vector<uint8_t> &imeiBytes, const std::string &
         std::string newImei = imei;
         newImei += 'F';
         Asn1Utils::BcdToBytes(newImei, imeiBytes);
+        if (imeiBytes.size() <= LAST_BYTE_OF_IMEI) {
+            TELEPHONY_LOGE("GetImeiBytes imeiBytes size too small: %{public}zu", imeiBytes.size());
+            return;
+        }
         unsigned char last = imeiBytes[LAST_BYTE_OF_IMEI];
         imeiBytes[LAST_BYTE_OF_IMEI] = static_cast<unsigned char>((last & 0xFF) <<
             OFFSET_FOUR_BIT | ((last & 0xFF) >> OFFSET_FOUR_BIT));
@@ -3355,9 +3407,9 @@ void EsimFile::CovertAuthToApiStruct(ResponseEsimInnerResult &dst, AuthServerRes
     dst.response_ = OHOS::Telephony::ToUtf16(hexStr);
 }
 
-void EsimFile::NotifyReady(std::mutex &mtx, bool &flag, std::condition_variable &cv)
+void EsimFile::NotifyReady(ffrt::mutex &mtx, bool &flag, ffrt::condition_variable &cv)
 {
-    std::lock_guard<std::mutex> lock(mtx);
+    std::unique_lock<ffrt::mutex> lock(mtx);
     flag = true;
     cv.notify_all();
 }
@@ -3438,6 +3490,11 @@ bool EsimFile::ProcessGetContractInfo(const AppExecFwk::InnerEvent::Pointer &res
 
 bool EsimFile::ProcessGetContractInfoDone(const AppExecFwk::InnerEvent::Pointer &event)
 {
+    if (event == nullptr) {
+        TELEPHONY_LOGE("ProcessGetContractInfoDone event is nullptr");
+        NotifyReady(getContractInfoMutex_, isGetContractInfoReady_, getContractInfoCv_);
+        return false;
+    }
     std::unique_ptr<IccFromRilMsg> rcvMsg = event->GetUniqueObject<IccFromRilMsg>();
     if (rcvMsg == nullptr) {
         TELEPHONY_LOGE("receive message is nullptr");
@@ -3484,7 +3541,7 @@ std::string EsimFile::GetContractInfo(const GetContractInfoRequest &getContractI
         SyncCloseChannel(MSG_ESIM_GET_CONTRACT_INFO_DONE);
         return getContractInfoResult_;
     }
-    std::unique_lock<std::mutex> lock(getContractInfoMutex_);
+    std::unique_lock<ffrt::mutex> lock(getContractInfoMutex_);
     isGetContractInfoReady_ = false;
     if (!getContractInfoCv_.wait_for(lock, std::chrono::seconds(WAIT_TIME_LONG_SECOND_FOR_ESIM),
         [this]() { return isGetContractInfoReady_; })) {
@@ -3496,7 +3553,7 @@ std::string EsimFile::GetContractInfo(const GetContractInfoRequest &getContractI
 }
 
 bool EsimFile::CommMergeRecvData(
-    std::mutex &mtx, bool &flag, std::condition_variable &cv, int32_t eventId, bool &isHandleFinish)
+    ffrt::mutex &mtx, bool &flag, ffrt::condition_variable &cv, int32_t eventId, bool &isHandleFinish)
 {
     uint32_t mergeResult = MergeRecvLongDataComplete(newRecvData_, eventId);
     if (mergeResult == RESPONS_DATA_ERROR) {
@@ -3629,7 +3686,7 @@ std::shared_ptr<Asn1Node> EsimFile::ParseEvent(const AppExecFwk::InnerEvent::Poi
 
 bool EsimFile::IsSameAid(const std::u16string &aid)
 {
-    std::lock_guard<std::mutex> lock(occupyChannelMutex_);
+    std::unique_lock<ffrt::mutex> lock(occupyChannelMutex_);
     if (aidStr_ == aid) {
         return true;
     } else {

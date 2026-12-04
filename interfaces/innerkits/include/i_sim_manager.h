@@ -84,6 +84,7 @@ public:
         int32_t slotId, AuthType authType, const std::string &authData, SimAuthenticationResponse &response) = 0;
     virtual int32_t GetRadioProtocolTech(int32_t slotId) = 0;
     virtual void GetRadioProtocol(int32_t slotId) = 0;
+    virtual int32_t GetRadioProtocolSlotIdByModemId(int32_t modemId) = 0;
     virtual int32_t GetDsdsMode(int32_t &dsdsMode) = 0;
     virtual int32_t SetDsdsMode(int32_t dsdsMode) = 0;
     virtual int32_t SendSimMatchedOperatorInfo(
@@ -170,6 +171,12 @@ public:
     virtual int32_t GetMaxSimCount() = 0;
     virtual int32_t GetRealSimCount() = 0;
     virtual void SetMatchSimStateTracker(int8_t matchSimStateTracker, int32_t slotId) = 0;
+    virtual int32_t SwapM0M2SimCards(int32_t slotId) = 0;
+    virtual std::string GetOverseasCarrierBySimInfo(const SimCardInfo &simCardInfo) = 0;
+    virtual int32_t SaveCardFileDetectData(const CardFileDetectData &data) = 0;
+    virtual int32_t GetAllSimCardInfo(std::vector<SimCardInfo> &results) = 0;
+    virtual void SetSpecifiedIccidBySlotId(int32_t slotId, std::string &iccid) = 0;
+    virtual int32_t UpdateDBActiveByIccId(const std::string iccId, int32_t enable) = 0;
 };
 } // namespace Telephony
 } // namespace OHOS

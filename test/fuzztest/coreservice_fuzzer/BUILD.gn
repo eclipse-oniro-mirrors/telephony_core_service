@@ -74,6 +74,7 @@ ohos_fuzztest("CoreService1FuzzTest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "node:node_header_notice",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceFuzzTest\"",
@@ -85,7 +86,7 @@ ohos_fuzztest("CoreService1FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -152,6 +153,7 @@ ohos_fuzztest("CoreService2FuzzTest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "node:node_header_notice",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceFuzzTest\"",
@@ -163,7 +165,7 @@ ohos_fuzztest("CoreService2FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -230,6 +232,7 @@ ohos_fuzztest("CoreService3FuzzTest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "node:node_header_notice",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceFuzzTest\"",
@@ -241,7 +244,7 @@ ohos_fuzztest("CoreService3FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  
@@ -308,6 +311,7 @@ ohos_fuzztest("CoreService4FuzzTest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "node:node_header_notice",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceFuzzTest\"",
@@ -319,7 +323,7 @@ ohos_fuzztest("CoreService4FuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
-    "-flto",
+    "-fno-lto",
     "-fvisibility=hidden",
   ]
  

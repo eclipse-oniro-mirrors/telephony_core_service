@@ -51,21 +51,23 @@ void IEsimServiceCallbackStubTest::TearDown() {}
 
 HWTEST_F(IEsimServiceCallbackStubTest, OnGetEuiccProfileInfoList, Function | MediumTest | Level1)
 {
-    MessageParcel data;
     std::shared_ptr<IEsimServiceCallbackStub> stub = std::make_shared<IEsimServiceCallbackStub>();
     int endIndex = static_cast<int>(IEsimServiceCallback::EsimServiceCallback::GET_EID_RESULT);
     for (int requestId = static_cast<int>(IEsimServiceCallback::EsimServiceCallback::GET_EUICCINFO_RESULT);
         requestId < endIndex + 1;
         requestId++) {
+            MessageParcel data;
+            data.WriteInterfaceToken(IEsimServiceCallbackStub::GetDescriptor());
         int32_t ret = stub->OnEsimServiceCallback(
             static_cast<IEsimServiceCallback::EsimServiceCallback>(requestId), data);
-        EXPECT_EQ(ret, DEFAULT_RESULT);
+        EXPECT_EQ(ret, 0);
     }
 }
 
 HWTEST_F(IEsimServiceCallbackStubTest, OnGetEuiccProfileInfoListFailed, Function | MediumTest | Level1)
 {
     MessageParcel data;
+    data.WriteInterfaceToken(IEsimServiceCallbackStub::GetDescriptor());
     std::shared_ptr<IEsimServiceCallbackStub> stub = std::make_shared<IEsimServiceCallbackStub>();
     constexpr uint32_t outIndex = 99;
     int32_t ret = stub->OnEsimServiceCallback(static_cast<IEsimServiceCallback::EsimServiceCallback>(outIndex), data);

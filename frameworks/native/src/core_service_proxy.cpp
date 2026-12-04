@@ -1421,30 +1421,33 @@ int32_t CoreServiceProxy::GetActiveSimAccountInfoList(std::vector<IccAccountInfo
     MessageOption option;
     if (!WriteInterfaceToken(data)) {
         TELEPHONY_LOGE("GetActiveSimAccountInfoList WriteInterfaceToken is false");
-        return false;
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
     }
     auto remote = Remote();
     if (remote == nullptr) {
         TELEPHONY_LOGE("GetActiveSimAccountInfoList Remote is null");
-        return false;
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
     int32_t st = remote->SendRequest(uint32_t(CoreServiceInterfaceCode::GET_ACTIVE_ACCOUNT_INFO_LIST), data,
         reply, option);
     if (st != ERR_NONE) {
         TELEPHONY_LOGE("GetActiveSimAccountInfoList failed, error code is %{public}d", st);
-        return false;
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
     int32_t result = reply.ReadInt32();
     if (result == TELEPHONY_ERR_SUCCESS) {
         int32_t size = reply.ReadInt32();
         TELEPHONY_LOGI("CoreServiceProxy::GetActiveSimAccountInfoList size = %{public}d", size);
         if (size > MAX_VECTOR || size < 0) {
-            return false;
+            return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
         }
         iccAccountInfoList.clear();
         for (int i = 0; i < size; i++) {
             IccAccountInfo accountInfo;
-            accountInfo.ReadFromParcel(reply);
+            if (!accountInfo.ReadFromParcel(reply)) {
+                TELEPHONY_LOGE("CoreServiceProxy::GetActiveSimAccountInfoList ReadFromParcel failed");
+                return TELEPHONY_ERR_READ_DATA_FAIL;
+            }
             TELEPHONY_LOGD("CoreServiceProxy::GetActiveSimAccountInfoList success");
             iccAccountInfoList.emplace_back(accountInfo);
         }
@@ -1486,7 +1489,7 @@ int32_t CoreServiceProxy::GetOperatorConfigs(int32_t slotId, OperatorConfig &poc
 
 bool CoreServiceProxy::IsValidSlotId(int32_t slotId)
 {
-    int32_t count = GetMaxSimCount();
+    int32_t count = GetCurMaxSimCount();
     if ((slotId >= DEFAULT_SIM_SLOT_ID) && (slotId < count)) {
         return true;
     }
@@ -1497,7 +1500,7 @@ bool CoreServiceProxy::IsValidSlotId(int32_t slotId)
 
 bool CoreServiceProxy::IsValidSlotIdEx(int32_t slotId)
 {
-    int32_t count = GetMaxSimCount();
+    int32_t count = GetCurMaxSimCount();
     // One more slot for VSim.
     if ((slotId >= DEFAULT_SIM_SLOT_ID) && (slotId < count + 1)) {
         return true;
@@ -1509,7 +1512,7 @@ bool CoreServiceProxy::IsValidSlotIdEx(int32_t slotId)
 
 bool CoreServiceProxy::IsValidSlotIdForDefault(int32_t slotId)
 {
-    int32_t count = GetMaxSimCount();
+    int32_t count = GetCurMaxSimCount();
     if ((slotId >= DEFAULT_SIM_SLOT_ID_REMOVE) && (slotId < count)) {
         return true;
     }
@@ -2532,6 +2535,30 @@ int32_t CoreServiceProxy::GetMaxSimCount()
     return GetRealSimCount();
 }
 
+// LCOV_EXCL_START
+int32_t CoreServiceProxy::GetMaxSimCountExt()
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("WriteInterfaceToken failed");
+        return TELEPHONY_ERROR;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("Remote is null");
+        return TELEPHONY_ERROR;
+    }
+    int32_t st = remote->SendRequest(uint32_t(CoreServiceInterfaceCode::GET_MAX_SIM_COUNT), data, reply, option);
+    if (st != ERR_NONE) {
+        TELEPHONY_LOGE("failed, error code is %{public}d", st);
+        return TELEPHONY_ERROR;
+    }
+    return reply.ReadInt32();
+}
+// LCOV_EXCL_STOP
+
 int32_t CoreServiceProxy::GetRealSimCount()
 {
     MessageParcel data;
@@ -2934,7 +2961,11 @@ bool CoreServiceProxy::IsNrSupported(int32_t slotId)
         TELEPHONY_LOGE("IsNrSupported failed, error code is %{public}d", st);
         return false;
     }
-    bool result = reply.ReadBool();
+    bool result = false;
+    if (!reply.ReadBool(result)) {
+        TELEPHONY_LOGE("IsNrSupported ReadBool failed.");
+        return false;
+    }
     return result;
 }
 
@@ -3543,6 +3574,113 @@ int32_t CoreServiceProxy::StopManualNetworkScanCallback(int32_t slotId)
     return reply.ReadInt32();
 }
 
+int32_t CoreServiceProxy::StartHiddenCameraDetection(
+    const sptr<IHiddenCameraDetectionCallback> &callback, const HiddenCameraDetectionConfig &config,
+    const sptr<IRawParcelCallback> &rawCallback)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_ASYNC);
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection WriteInterfaceToken failed");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    if (!data.WriteUint32(static_cast<uint32_t>(config.period))) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection write period failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    if (callback == nullptr) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection callback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    if (!data.WriteRemoteObject(callback->AsObject())) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection write callback failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    if (rawCallback == nullptr) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection rawCallback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    if (!data.WriteRemoteObject(rawCallback->AsObject())) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection write rawCallback failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::START_HIDDEN_CAMERA_DETECTION), data, reply, option);
+    if (error != ERR_NONE) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection SendRequest error: %{public}d", error);
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t CoreServiceProxy::StopHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_ASYNC);
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection WriteInterfaceToken failed");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    if (rawCallback == nullptr) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection rawCallback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    if (!data.WriteRemoteObject(rawCallback->AsObject())) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection write rawCallback failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::STOP_HIDDEN_CAMERA_DETECTION), data, reply, option);
+    if (error != ERR_NONE) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection SendRequest error: %{public}d", error);
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t CoreServiceProxy::KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_ASYNC);
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection WriteInterfaceToken failed");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    if (rawCallback == nullptr) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection rawCallback is nullptr");
+        return TELEPHONY_ERR_ARGUMENT_INVALID;
+    }
+    if (!data.WriteRemoteObject(rawCallback->AsObject())) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection write rawCallback failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    int32_t error = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::KEEP_HIDDEN_CAMERA_DETECTION), data, reply, option);
+    if (error != ERR_NONE) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection SendRequest error: %{public}d", error);
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return TELEPHONY_SUCCESS;
+}
+
 int32_t CoreServiceProxy::SetSimLabelIndex(
     int32_t simId, int32_t simLabelIndex, const sptr<IRawParcelCallback> &callback)
 {
@@ -3577,5 +3715,58 @@ int32_t CoreServiceProxy::SetSimLabelIndex(
     }
     return reply.ReadInt32();
 }
+
+// LCOV_EXCL_START
+bool CoreServiceProxy::GetDistributeModemMultiDeviceSwitch()
+{
+    char multiDeviceEnable[SYSPARA_SIZE] = { 0 };
+    GetParameter(DISTRIBUTEMODEM_MULTIDEVICE_ENABLE, DISTRIBUTEMODEM_MULTIDEVICE_ENABLE_DEFAULT,
+        multiDeviceEnable, SYSPARA_SIZE);
+    if (strcmp(multiDeviceEnable, ENABLE_TRUE) == 0) {
+        return true;
+    }
+    return false;
+}
+
+int32_t CoreServiceProxy::GetCurMaxSimCount()
+{
+    int32_t count = GetMaxSimCount();
+    if (GetDistributeModemMultiDeviceSwitch()) {
+        int32_t ret = GetMaxSimCountExt();
+        if (ret != TELEPHONY_ERROR) {
+            count = ret;
+        }
+    }
+    return count;
+}
+
+bool CoreServiceProxy::IsMultiSimsCapabilitySupported(int32_t slotId)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("IsMultiSimsCapabilitySupported WriteInterfaceToken is false");
+        return false;
+    }
+    if (!data.WriteInt32(slotId)) {
+        TELEPHONY_LOGE("IsMultiSimsCapabilitySupported WriteInt32 slotId failed");
+        return false;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("IsMultiSimsCapabilitySupported Remote is null");
+        return false;
+    }
+    int32_t st = remote->SendRequest(
+        static_cast<uint32_t>(CoreServiceInterfaceCode::IS_MULTI_SIMS_CAPABILITY_SUPPORTED), data, reply, option);
+    if (st != ERR_NONE) {
+        TELEPHONY_LOGE("IsMultiSimsCapabilitySupported failed, error code is %{public}d", st);
+        return false;
+    }
+    bool result = reply.ReadBool();
+    return result;
+}
+// LCOV_EXCL_STOP
 } // namespace Telephony
 } // namespace OHOS

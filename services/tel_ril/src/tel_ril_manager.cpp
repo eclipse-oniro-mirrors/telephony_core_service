@@ -37,7 +37,7 @@ TelRilManager::TelRilManager() {}
 bool TelRilManager::OnInit()
 {
     CreatTelRilHandler();
-    for (int32_t slotId = SIM_SLOT_0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = SIM_SLOT_0; slotId < SIM_SLOT_COUNT_MD; slotId++) {
         InitTelModule(slotId);
     }
     int32_t res = RegisterHdfStatusListener();
@@ -57,7 +57,7 @@ bool TelRilManager::DeInit()
 
 bool TelRilManager::ConnectRilInterface()
 {
-    std::lock_guard<ffrt::shared_mutex> lock(mutex_);
+    std::unique_lock<ffrt::shared_mutex> lock(mutex_);
     rilInterface_ = HDI::Ril::V1_5::IRil::Get();
     if (rilInterface_ == nullptr) {
         TELEPHONY_LOGE("TelRilManager not find RilInterfaceService");
@@ -109,7 +109,7 @@ void TelRilManager::InitTelModule(int32_t slotId)
     std::shared_lock<ffrt::shared_mutex> lock(mutex_);
     std::shared_ptr<ObserverHandler> observerHandler = std::make_shared<ObserverHandler>();
     observerHandler_.push_back(observerHandler);
-    std::lock_guard<ffrt::shared_mutex> telRilMutex(telRilMutex_);
+    std::unique_lock<ffrt::shared_mutex> telRilMutex(telRilMutex_);
     telRilSms_.push_back(std::make_shared<TelRilSms>(slotId, rilInterface_, observerHandler_[slotId], handler_));
     telRilSim_.push_back(std::make_shared<TelRilSim>(slotId, rilInterface_, observerHandler_[slotId], handler_));
     telRilCall_.push_back(std::make_shared<TelRilCall>(slotId, rilInterface_, observerHandler_[slotId], handler_));
@@ -125,10 +125,12 @@ int32_t TelRilManager::InitTelExtraModule(int32_t slotId)
     if (slotId != SIM_SLOT_2) {
         return TELEPHONY_ERROR;
     }
-    if (telRilCall_.size() == MAX_SLOT_COUNT) {
+    std::shared_lock<ffrt::shared_mutex> lock(telRilMutex_);
+    if (static_cast<int32_t>(telRilCall_.size()) == SIM_SLOT_COUNT + 1) {
         TELEPHONY_LOGI("InitTelExtraModule, slotId = %{public}d, has been inited, return.", slotId);
         return TELEPHONY_SUCCESS;
     }
+    lock.unlock();
     InitTelModule(slotId);
     ResetRilInterfaceBySlotId(slotId);
     return TELEPHONY_SUCCESS;
@@ -253,7 +255,7 @@ void TelRilManager::ResetRilInterfaceBySlotId(int32_t slotId)
 int32_t TelRilManager::RegisterCoreNotify(
     int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &observerCallBack, int32_t what, int32_t *obj)
 {
-    std::lock_guard<ffrt::shared_mutex> lock(mutex_);
+    std::unique_lock<ffrt::shared_mutex> lock(mutex_);
     std::shared_ptr<ObserverHandler> observerHandler = GetObserverHandler(slotId);
     if (observerHandler != nullptr) {
         switch (what) {
@@ -1144,6 +1146,11 @@ bool TelRilManager::DisConnectRilInterface()
     }
     TELEPHONY_LOGD("TelRilManager::DisConnectRilInterface, disconnect riladapter service successfully");
     return true;
+}
+
+int32_t TelRilManager::GetCurrentSerialId()
+{
+    return GetTelRilSim(SIM_SLOT_0)->GetCurrentSerialId();
 }
 } // namespace Telephony
 } // namespace OHOS

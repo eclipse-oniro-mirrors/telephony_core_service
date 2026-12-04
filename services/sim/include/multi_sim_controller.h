@@ -79,6 +79,7 @@ public:
     int32_t GetAllSimAccountInfoList(bool denied, std::vector<IccAccountInfo> &iccAccountInfoList);
     int32_t GetRadioProtocolTech(int32_t slotId);
     void GetRadioProtocol(int32_t slotId);
+    int32_t GetRadioProtocolSlotIdByModemId(int32_t modemId);
     bool InitShowName(int slotId);
     void ReCheckPrimary();
     bool IsDataShareError();
@@ -101,6 +102,9 @@ public:
     int32_t UpdateEsimOpName(const std::string &iccId, const std::string &operatorName);
     void CheckIfNeedSwitchMainSlotId(bool isUserSet);
     int32_t SetTargetPrimarySlotId(bool isDualCard, int32_t primarySlotId);
+    int32_t SwapM0M2SimCards(int32_t slotId);
+    int32_t SwapTwoModemSimCards(int32_t slotId);
+    int32_t UpdateDBActiveByIccId(const std::string iccId, int32_t enable);
 
 public:
     int32_t unInitModemSlotId_ = INVALID_VALUE;
@@ -113,7 +117,7 @@ public:
         REFRESH_LOCAL_CACHE_RETRY,
         REFRESH_ALL_LOCAL_CACHE_RETRY,
     };
-    std::vector<bool> isSimSlotsMapping_ = {false, false};
+    std::vector<bool> isSimSlotsMapping_ = {false, false, false, false};
 
 private:
     bool IsValidData(int32_t slotId);
@@ -128,7 +132,6 @@ private:
     void RefreshSimManagerCache();
     void SavePrimarySlotIdInfo(int32_t slotId);
     void SaveDefaultCellularDataSlotIdInfo(int32_t slotId);
-    bool AnnouncePrimarySimIdChanged(int32_t simId);
     bool AnnounceDefaultVoiceSimIdChanged(int32_t simId);
     bool AnnounceDefaultSmsSimIdChanged(int32_t simId);
     bool AnnounceDefaultCellularDataSimIdChanged(int32_t simId);
@@ -173,12 +176,15 @@ private:
     void SendSimChgTypeInfo(int32_t slotId, bool isUserSet);
     void SavePrimaryCardInfo(int32_t slotId);
     void ResumePrimaryCardInfo(const char* oldPrimarySlotId, const char* oldMainCardIccId);
-    int32_t GetPsimLabelIndex(int slotId);
     bool IsESimUpdateStatus(int32_t slotId);
     void SimDataBuilder(int32_t slotId, DataShare::DataShareValuesBucket &values, const std::string &iccId,
         int32_t simLabel, bool isEsim);
-    int32_t UpdateDBActiveByIccId(const std::string iccId, int32_t enable);
-    
+    void UpdateActiveSimInProgress(int32_t slotId, int32_t enable);
+    void RetrySetPrimarySlotId(int32_t slotId);
+
+    int32_t NeedSwitchSimCard(int32_t slotId);
+    void GetLastSimLabel(int32_t slotId, SimLabel &simLabel);
+
 private:
     const int32_t IMS_SWITCH_STATUS_UNKNOWN = -1;
     const int ACTIVE_SIM_IN_PROGRESS = 1;
@@ -187,11 +193,13 @@ private:
     ffrt::mutex activeSimMutex_;
     int32_t maxCount_ = 0;
     int32_t primarySimId_ = 0;
+    int32_t primarySlotId_ = -1;
     int32_t defaultSmsSimId_ = 0;
     int32_t defaultCellularSimId_ = 0;
     int32_t defaultVoiceSimId_ = 0;
     int32_t lastPrimarySlotId_ = 0;
     int32_t lastCellularDataSlotId_ = 0;
+    int32_t tstsMode_ = 0;
     bool waitCardsReady_ = false;
     int32_t targetPrimarySlotId_ = -1;
     static constexpr int32_t WAIT_REMOTE_TIME_SEC = 4;
@@ -212,6 +220,8 @@ private:
     ffrt::mutex setPrimarySlotToRilMutex_;
     ffrt::mutex writeDbMutex_;
     ffrt::mutex forgetAllDataMutex_;
+    ffrt::mutex activeSimInProgressMutex_;
+    ffrt::mutex setPrimarySlotRemainCountMutex_;
     ffrt::condition_variable setPrimarySlotToRilCv_;
     std::weak_ptr<Telephony::ITelRilManager> telRilManager_;
     bool isSettingPrimarySlotToRil_ = false;
@@ -221,6 +231,7 @@ private:
     std::shared_ptr<MultiSimHelper>  multiSimHelper_;
     int refreshLocalCacheRemainCount_ = 0;
     int refreshAllLocalCacheRemainCount_ = 0;
+    std::vector<std::string> lastSimIccid_ = {};
 };
 } // namespace Telephony
 } // namespace OHOS

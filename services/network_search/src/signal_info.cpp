@@ -24,7 +24,7 @@ namespace OHOS {
 namespace Telephony {
 void SignalInfo::Reset()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cache_.Init();
     cur_.Init();
 }
@@ -36,7 +36,7 @@ void SignalInfo::InitSignalBar(const int32_t bar) const
 
 bool SignalInfo::ProcessGsm(const GsmRssi &gsmSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.gsm.SetValue(gsmSignal.rxlev, gsmSignal.ber);
     bool ret = (cur_.gsm == cache_.gsm);
     cache_.gsm = cur_.gsm;
@@ -45,7 +45,7 @@ bool SignalInfo::ProcessGsm(const GsmRssi &gsmSignal)
 
 bool SignalInfo::ProcessCdma(const CdmaRssi &cdmaSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.cdma.SetValue(cdmaSignal.absoluteRssi, cdmaSignal.ecno);
     bool ret = (cur_.cdma == cache_.cdma);
     cache_.cdma = cur_.cdma;
@@ -54,7 +54,7 @@ bool SignalInfo::ProcessCdma(const CdmaRssi &cdmaSignal)
 
 bool SignalInfo::ProcessLte(const LteRssi &lteSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.lte.SetValue(lteSignal.rxlev, lteSignal.rsrp, lteSignal.rsrq, lteSignal.snr);
     bool ret = (cur_.lte == cache_.lte);
     cache_.lte = cur_.lte;
@@ -63,7 +63,7 @@ bool SignalInfo::ProcessLte(const LteRssi &lteSignal)
 
 bool SignalInfo::ProcessWcdma(const WCdmaRssi &wcdmaSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.wcdma.SetValue(wcdmaSignal.rxlev, wcdmaSignal.rscp, wcdmaSignal.ecio, wcdmaSignal.ber);
     bool ret = (cur_.wcdma == cache_.wcdma);
     cache_.wcdma = cur_.wcdma;
@@ -72,7 +72,7 @@ bool SignalInfo::ProcessWcdma(const WCdmaRssi &wcdmaSignal)
 
 bool SignalInfo::ProcessTdScdma(const TdScdmaRssi &tdScdmaSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.tdScdma.SetValue(tdScdmaSignal.rscp);
     bool ret = (cur_.tdScdma == cache_.tdScdma);
     cache_.tdScdma = cur_.tdScdma;
@@ -81,7 +81,7 @@ bool SignalInfo::ProcessTdScdma(const TdScdmaRssi &tdScdmaSignal)
 
 bool SignalInfo::ProcessNr(const NrRssi &nrSignal)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     cur_.nr.SetValue(nrSignal.rsrp, nrSignal.rsrq, nrSignal.sinr);
     bool ret = (cur_.nr == cache_.nr);
     cache_.nr = cur_.nr;
@@ -90,8 +90,6 @@ bool SignalInfo::ProcessNr(const NrRssi &nrSignal)
 
 static void PrintfLog(const Rssi &signalIntensity)
 {
-    TELEPHONY_LOGD("gm.rssi:%{public}d, gm.ber:%{public}d\n", signalIntensity.gw.rxlev, signalIntensity.gw.ber);
-
     TELEPHONY_LOGD("cdma.absoluteRssi:%{public}d, cdma.ecno:%{public}d ", signalIntensity.cdma.absoluteRssi,
         signalIntensity.cdma.ecno);
 
@@ -105,8 +103,6 @@ static void PrintfLog(const Rssi &signalIntensity)
                    "wcdma.ber:%{public}d ",
         signalIntensity.wcdma.rxlev, signalIntensity.wcdma.ecio, signalIntensity.wcdma.rscp, signalIntensity.wcdma.ber);
 
-    TELEPHONY_LOGD("tdScdma.rscp:%{public}d\n", signalIntensity.tdScdma.rscp);
-
     TELEPHONY_LOGD("nr.rsrp:%{public}d, "
                    "nr.rsrq:%{public}d, nr.sinr:%{public}d ",
         signalIntensity.nr.rsrp, signalIntensity.nr.rsrq, signalIntensity.nr.sinr);
@@ -115,7 +111,6 @@ static void PrintfLog(const Rssi &signalIntensity)
 __attribute__((no_sanitize("cfi")))
 void SignalInfo::ProcessSignalIntensity(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &event)
 {
-    TELEPHONY_LOGD("rssi start......\n");
     if (event == nullptr) {
         TELEPHONY_LOGE("event is nullptr\n");
         return;
@@ -129,7 +124,6 @@ void SignalInfo::ProcessSignalIntensity(int32_t slotId, const AppExecFwk::InnerE
     bool isUpdate = true;
     if (TELEPHONY_EXT_WRAPPER.processSignalInfos_ != nullptr) {
         isUpdate = TELEPHONY_EXT_WRAPPER.processSignalInfos_(slotId, *signalIntensity);
-        TELEPHONY_LOGD("TELEPHONY_EXT_WRAPPER.isUpdateSignal : %{public}d", isUpdate);
     }
     if (!isUpdate) {
         return;
@@ -168,7 +162,7 @@ void SignalInfo::ProcessSignalIntensity(int32_t slotId, const Rssi *signalIntens
 
 void SignalInfo::GetSignalInfoList(std::vector<sptr<SignalInformation>> &signals)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<ffrt::mutex> lock(mutex_);
     bool gsmValid = cur_.gsm.ValidateGsmValue();
     bool cdmaValid = cur_.cdma.ValidateCdmaValue();
     bool lteValid = cur_.lte.ValidateLteValue();

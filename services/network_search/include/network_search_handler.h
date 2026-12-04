@@ -121,6 +121,7 @@ private:
     void RadioRilVoiceRegState(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioSignalStrength(const AppExecFwk::InnerEvent::Pointer &event);
     void RadioRilOperator(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleResponseError(const AppExecFwk::InnerEvent::Pointer &event);
     bool TimeOutCheck(int64_t &lastTime, bool checkTime = true);
     void NetworkSearchResult(const AppExecFwk::InnerEvent::Pointer &event);
     void GetNetworkSelectionModeResponse(const AppExecFwk::InnerEvent::Pointer &event);
@@ -195,7 +196,7 @@ private:
 #endif // CORE_SERVICE_SATELLITE
     const int32_t INVALID_SLOT_ID = -1;
     bool isCsCapable_ = true;
-    std::mutex mutex_;
+    ffrt::mutex mutex_;
 
 private:
     class SystemAbilityStatusChangeListener : public OHOS::SystemAbilityStatusChangeStub {

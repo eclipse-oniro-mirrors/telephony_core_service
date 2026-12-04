@@ -39,6 +39,7 @@
 #include "esim_manager.h"
 #endif
 #include "core_service_common_event_hub.h"
+#include "multi_sims_capability_manager.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -103,7 +104,7 @@ bool CoreService::Init()
         return false;
     }
     CoreManagerInner::GetInstance().SetTelRilMangerObj(telRilManager_);
-    int32_t slotCount = GetMaxSimCount();
+    int32_t slotCount = SIM_SLOT_COUNT_MD + 1;
 #ifdef CORE_SERVICE_SUPPORT_ESIM
     esimManager_ = std::make_shared<EsimManager>(telRilManager_);
     esimManager_->OnInit(slotCount);
@@ -120,7 +121,7 @@ bool CoreService::Init()
         return false;
     }
     CoreManagerInner::GetInstance().OnInit(networkSearchManager_, simManager_, telRilManager_);
-    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT; slotId++) {
+    for (int32_t slotId = 0; slotId < SIM_SLOT_COUNT_MD; slotId++) {
         networkSearchManager_->InitAirplaneMode(slotId);
     }
     TELEPHONY_LOGI("CoreService::Init success");
@@ -145,8 +146,12 @@ void CoreService::OnStop()
     state_ = ServiceRunningState::STATE_NOT_START;
     registerToService_ = false;
     DelayedSingleton<ImsCoreServiceClient>::GetInstance()->UnInit();
-    networkSearchManager_->DeInit();
-    telRilManager_->DeInit();
+    if (networkSearchManager_ != nullptr) {
+        networkSearchManager_->DeInit();
+    }
+    if (telRilManager_ != nullptr) {
+        telRilManager_->DeInit();
+    }
 #ifdef OHOS_BUILD_ENABLE_TELEPHONY_EXT
     TELEPHONY_EXT_WRAPPER.DeInitTelephonyExtWrapper();
 #endif
@@ -161,7 +166,7 @@ int32_t CoreService::GetServiceRunningState()
 void CoreService::AsyncNetSearchExecute(const std::function<void()> task)
 {
     if (networkSearchManagerHandler_ == nullptr) {
-        std::lock_guard<std::mutex> lock(handlerInitMutex_);
+        std::unique_lock<ffrt::mutex> lock(handlerInitMutex_);
         if (networkSearchManagerHandler_ == nullptr) {
             auto networkSearchRunner = AppExecFwk::EventRunner::Create("networkSearchHandler",
                 AppExecFwk::ThreadMode::FFRT);
@@ -174,7 +179,7 @@ void CoreService::AsyncNetSearchExecute(const std::function<void()> task)
 void CoreService::AsyncSimGeneralExecute(const std::function<void()> task)
 {
     if (simGeneralHandler_ == nullptr) {
-        std::lock_guard<std::mutex> lock(handlerInitMutex_);
+        std::unique_lock<ffrt::mutex> lock(handlerInitMutex_);
         if (simGeneralHandler_ == nullptr) {
             auto simManagerRunner = AppExecFwk::EventRunner::Create("simManagerHandler",
                 AppExecFwk::ThreadMode::FFRT);
@@ -187,7 +192,7 @@ void CoreService::AsyncSimGeneralExecute(const std::function<void()> task)
 void CoreService::AsyncSimPinExecute(const std::function<void()> task)
 {
     if (simPinHandler_ == nullptr) {
-        std::lock_guard<std::mutex> lock(handlerInitMutex_);
+        std::unique_lock<ffrt::mutex> lock(handlerInitMutex_);
         if (simPinHandler_ == nullptr) {
             auto simManagerRunner = AppExecFwk::EventRunner::Create("simPinManagerHandler",
                 AppExecFwk::ThreadMode::FFRT);
@@ -841,7 +846,7 @@ int32_t CoreService::SetVoiceMailInfo(
 
 int32_t CoreService::GetMaxSimCount()
 {
-    return SIM_SLOT_COUNT;
+    return SIM_SLOT_COUNT_MD;
 }
 
 int32_t CoreService::GetOpKey(int32_t slotId, std::u16string &opkey)
@@ -1214,6 +1219,64 @@ int32_t CoreService::StartManualNetworkScanCallback(int32_t slotId, const sptr<I
 int32_t CoreService::SetSimLabelIndex(int32_t simId, int32_t simLabelIndex, const sptr<IRawParcelCallback> &callback)
 {
     return coreServiceSim_->SetSimLabelIndex(simId, simLabelIndex, callback);
+}
+
+bool CoreService::IsMultiSimsCapabilitySupported(int32_t slotId)
+{
+    return MultiSimsCapabilityMgr::IsMultiSimsCapabilitySupported(slotId);
+}
+
+int32_t CoreService::StartHiddenCameraDetection(
+    const sptr<IHiddenCameraDetectionCallback> &callback, const HiddenCameraDetectionConfig &config,
+    const sptr<IRawParcelCallback> &rawCallback)
+{
+    if (!TelephonyPermission::CheckPermission(Permission::HIDDEN_CAMERA_DETECTION)) {
+        TELEPHONY_LOGE("StartHiddenCameraDetection permission denied!");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    int32_t ret = TELEPHONY_ERR_FAIL;
+    if (TELEPHONY_EXT_WRAPPER.startHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("startHiddenCameraDetectionExt_ is nullptr!");
+    } else {
+        ret = TELEPHONY_EXT_WRAPPER.startHiddenCameraDetectionExt_(callback, config, rawCallback);
+    }
+    MessageParcel dataTmp;
+    rawCallback->Transfer([ret](MessageParcel &parcel) { parcel.WriteInt32(ret); }, dataTmp);
+    return ret;
+}
+
+int32_t CoreService::StopHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback)
+{
+    if (!TelephonyPermission::CheckPermission(Permission::HIDDEN_CAMERA_DETECTION)) {
+        TELEPHONY_LOGE("StopHiddenCameraDetection permission denied!");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    int32_t ret = TELEPHONY_ERR_FAIL;
+    if (TELEPHONY_EXT_WRAPPER.stopHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("stopHiddenCameraDetectionExt_ is nullptr!");
+    } else {
+        ret = TELEPHONY_EXT_WRAPPER.stopHiddenCameraDetectionExt_(rawCallback);
+    }
+    MessageParcel dataTmp;
+    rawCallback->Transfer([ret](MessageParcel &parcel) { parcel.WriteInt32(ret); }, dataTmp);
+    return ret;
+}
+
+int32_t CoreService::KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback)
+{
+    if (!TelephonyPermission::CheckPermission(Permission::HIDDEN_CAMERA_DETECTION)) {
+        TELEPHONY_LOGE("KeepHiddenCameraDetection permission denied!");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    int32_t ret = TELEPHONY_ERR_FAIL;
+    if (TELEPHONY_EXT_WRAPPER.keepHiddenCameraDetectionExt_ == nullptr) {
+        TELEPHONY_LOGE("keepHiddenCameraDetectionExt_ is nullptr!");
+    } else {
+        ret = TELEPHONY_EXT_WRAPPER.keepHiddenCameraDetectionExt_(rawCallback);
+    }
+    MessageParcel dataTmp;
+    rawCallback->Transfer([ret](MessageParcel &parcel) { parcel.WriteInt32(ret); }, dataTmp);
+    return ret;
 }
 } // namespace Telephony
 } // namespace OHOS
