@@ -392,6 +392,10 @@ void SimFile::LoadSimFiles()
 {
     fileQueried_ = true;
     fileToGet_ = 0;
+    if (telRilManager_ == nullptr) {
+        TELEPHONY_LOGE("telRilManager is null");
+        return;
+    }
     lastSerialId_ = telRilManager_->GetCurrentSerialId();
     TELEPHONY_LOGI("SimFile LoadSimFiles started, lastSerialId_ = %{public}d", lastSerialId_);
 
@@ -1034,6 +1038,10 @@ bool SimFile::ProcessReloadImsi(const AppExecFwk::InnerEvent::Pointer &event)
     if (event == nullptr) {
         TELEPHONY_LOGE("ProcessReloadImsi event is nullptr");
         return isFileProcessResponse;
+    }
+    if (telRilManager_ == nullptr) {
+        TELEPHONY_LOGE("telRilManager is null");
+        return false;
     }
     AppExecFwk::InnerEvent::Pointer eventIMSI = BuildCallerInfo(MSG_SIM_OBTAIN_IMSI_DONE);
     telRilManager_->GetImsi(slotId_, eventIMSI);
@@ -1926,6 +1934,10 @@ void SimFile::ClearData()
     spnStatus_ = OBTAIN_SPN_NONE;
     reloadIccidCount_ = RELOAD_ICCID_COUNT;
     hasReloadImsi_ = false;
+    if (telRilManager_ == nullptr) {
+        TELEPHONY_LOGE("telRilManager is null");
+        return;
+    }
     lastSerialId_ = telRilManager_->GetCurrentSerialId();
     TELEPHONY_LOGI("SimFile ClearData lastSerialId_ = %{public}d", lastSerialId_);
     RemoveEvent(SimFile::RELOAD_IMSI_EVENT);
