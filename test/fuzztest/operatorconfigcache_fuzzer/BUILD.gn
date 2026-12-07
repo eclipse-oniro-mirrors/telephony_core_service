@@ -61,6 +61,7 @@ ohos_fuzztest("OperatorConfigCacheFuzzTest") {
     "napi:ace_napi",
     "safwk:system_ability_fwk",
     "node:node_header_notice",
+    "samgr:samgr_proxy",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"OperatorConfigCacheFuzzTest\"",

@@ -77,6 +77,7 @@ ohos_unittest("tel_core_service_gtest") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "telephony_data:tel_telephony_data",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -170,6 +171,7 @@ ohos_unittest("tel_network_search_gtest") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "telephony_data:tel_telephony_data",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -264,6 +266,7 @@ ohos_unittest("tel_network_search_manager_gtest") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "telephony_data:tel_telephony_data",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -547,6 +550,7 @@ ohos_unittest("tel_core_zero_branch_gtest") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "telephony_data:tel_telephony_data",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1054,6 +1058,7 @@ ohos_unittest("tel_network_search_zero_branch_gtest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1146,6 +1151,7 @@ ohos_unittest("tel_sim_zero_branch_gtest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1226,6 +1232,7 @@ ohos_unittest("tel_core_service_test") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1311,6 +1318,7 @@ ohos_unittest("tel_core_service_common_test") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1401,6 +1409,7 @@ ohos_unittest("tel_network_search_branch_gtest") {
     "netmanager_ext:net_tether_manager_if",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -1499,6 +1508,7 @@ ohos_unittest("tel_core_service_native_branch_gtest") {
     "protobuf:protobuf_lite",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
@@ -2234,6 +2244,7 @@ ohos_unittest("tel_stk_controller_gtest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",

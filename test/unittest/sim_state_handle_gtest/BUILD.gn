@@ -72,6 +72,7 @@ ohos_unittest("sim_state_handle_gtest") {
     "power_manager:powermgr_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
+    "libxml2:libxml2",
   ]
   defines = [
     "TELEPHONY_LOG_TAG = \"CoreServiceGtest\"",
