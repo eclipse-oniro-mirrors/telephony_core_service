@@ -17,7 +17,6 @@
 
 #include <string>
 #include <unistd.h>
-
 #include "core_manager_inner.h"
 #include "core_service.h"
 #include "core_service_client.h"
