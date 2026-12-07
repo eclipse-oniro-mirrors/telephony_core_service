@@ -32,6 +32,7 @@ declare_args() {
     "access_token:libtoken_setproc",
     "cJSON:cjson",
     "c_utils:utils",
+    "libxml2:libxml2",
     "config_policy:configpolicy_util",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
