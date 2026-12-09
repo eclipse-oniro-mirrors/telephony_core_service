@@ -160,7 +160,7 @@ private:
     int32_t OnStartHiddenCameraDetection(MessageParcel &data, MessageParcel &reply);
     int32_t OnStopHiddenCameraDetection(MessageParcel &data, MessageParcel &reply);
     int32_t OnKeepHiddenCameraDetection(MessageParcel &data, MessageParcel &reply);
-
+    int32_t OnGetSlotIdBySimLabel(MessageParcel &data, MessageParcel &reply);
 private:
     std::map<uint32_t, CoreServiceFunc> memberFuncMap_;
     std::map<uint32_t, std::string> collieCodeStringMap_ = {

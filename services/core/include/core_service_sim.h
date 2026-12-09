@@ -134,6 +134,7 @@ public:
     int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel, const sptr<IRawParcelCallback> &callback);
     int32_t GetRealSimCount();
     int32_t SetSimLabelIndex(int32_t simId, int32_t simLabelIndex, const sptr<IRawParcelCallback> &callback);
+    int32_t GetSlotIdBySimLabel(SimLabel simLabel);
 
 private:
     virtual void AsyncSimGeneralExecute(const std::function<void()> task);

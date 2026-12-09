@@ -1036,7 +1036,14 @@ public:
         const HiddenCameraDetectionConfig &config, int64_t timeoutMs = DEFAULT_RAW_CALLBACK_TIMEOUT_MS);
     int32_t StopHiddenCameraDetection(int64_t timeoutMs = DEFAULT_RAW_CALLBACK_TIMEOUT_MS);
     int32_t KeepHiddenCameraDetection(int64_t timeoutMs = DEFAULT_RAW_CALLBACK_TIMEOUT_MS);
-
+    /**
+     * @brief Obtain the sim slot id of the simlabel
+     *
+     * @param simlabel[in], Simlabel
+     * @return int32_t valid slotid on success, -1 on failure.
+    */
+    int32_t GetSlotIdBySimLabel(SimLabel simLabel);
+    
 private:
     void RemoveDeathRecipient(const wptr<IRemoteObject> &remote, bool isRemoteDied);
     class CoreServiceDeathRecipient : public IRemoteObject::DeathRecipient {

@@ -282,6 +282,7 @@ public:
         const sptr<IRawParcelCallback> &rawCallback) override;
     int32_t StopHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) override;
     int32_t KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) override;
+    int32_t GetSlotIdBySimLabel(SimLabel simLabel) override;
 private:
     bool Init();
     bool NotifyCoreServiceReady();

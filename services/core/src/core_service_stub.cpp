@@ -252,6 +252,8 @@ void CoreServiceStub::AddHandlerSimToMapExt()
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetAllSimAccountInfoList(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_SIM_LABEL)] =
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetSimLabel(data, reply); };
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_SLOTID_BY_SIMLABEL)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnGetSlotIdBySimLabel(data, reply); };
 }
 
 void CoreServiceStub::AddHandlerVoiceMailToMap()
@@ -2157,6 +2159,20 @@ int32_t CoreServiceStub::OnKeepHiddenCameraDetection(MessageParcel &data, Messag
     }
 
     return KeepHiddenCameraDetection(rawCallback);
+}
+
+int32_t CoreServiceStub::OnGetSlotIdBySimLabel(MessageParcel &data, MessageParcel &reply)
+{
+    SimLabel simLabel;
+    simLabel.simType = static_cast<SimType>(data.ReadInt32());
+    simLabel.index = data.ReadInt32();
+    int32_t result = GetSlotIdBySimLabel(simLabel);
+    bool ret = reply.WriteInt32(result);
+    if (!ret) {
+        TELEPHONY_LOGE("OnGetSlotIdBySimLabel write reply failed.");
+        return TELEPHONY_ERR_WRITE_REPLY_FAIL;
+    }
+    return NO_ERROR;
 }
 } // namespace Telephony
 } // namespace OHOS

@@ -159,6 +159,7 @@ enum class CoreServiceInterfaceCode {
     START_HIDDEN_CAMERA_DETECTION,
     STOP_HIDDEN_CAMERA_DETECTION,
     KEEP_HIDDEN_CAMERA_DETECTION,
+    GET_SLOTID_BY_SIMLABEL,
 };
 } // namespace Telephony
 } // namespace OHOS

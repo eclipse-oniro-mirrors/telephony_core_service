@@ -395,6 +395,63 @@ HWTEST_F(SimTest, Telephony_Sim_InitTelephonyExtService_0100, Function | MediumT
         EXPECT_EQ(TELEPHONY_EXT_WRAPPER.cacheAssetPinForUpgrade_ != nullptr, true);
     }
 }
+
+/**
+ * @tc.number   Telephony_Sim_CoreServiceSim_GetSlotIdBySimLabel_0100
+ * @tc.name    CoreServiceSim::GetSlotIdBySimLabel
+ * @tc.desc     Branch coverage: non-system app / null simManager_ / permission denied / success
+ */
+HWTEST_F(SimTest, Telephony_Sim_CoreServiceSim_GetSlotIdBySimLabel_0100, Function | MediumTest | Level3)
+{
+    auto coreServiceSim = std::make_shared<CoreServiceSim>();
+    SimLabel simLabel;
+    simLabel.simType = SimType::PSIM;
+    simLabel.index = 1;
+
+    SetMockSystemApp(false);
+    EXPECT_EQ(coreServiceSim->GetSlotIdBySimLabel(simLabel), TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API);
+
+    SetMockSystemApp(true);
+    coreServiceSim->simManager_ = nullptr;
+    EXPECT_EQ(coreServiceSim->GetSlotIdBySimLabel(simLabel), TELEPHONY_ERR_LOCAL_PTR_NULL);
+
+    auto mockSimManager = new MockSimManager();
+    coreServiceSim->simManager_ = std::shared_ptr<ISimManager>(mockSimManager);
+    ClearMockPermissions();
+    EXPECT_EQ(coreServiceSim->GetSlotIdBySimLabel(simLabel), TELEPHONY_ERR_PERMISSION_ERR);
+
+    SetMockPermission(Permission::GET_TELEPHONY_STATE, true);
+    EXPECT_CALL(*mockSimManager, GetSlotIdBySimLabel(testing::_)).WillOnce(testing::Return(1));
+    EXPECT_EQ(coreServiceSim->GetSlotIdBySimLabel(simLabel), 1);
+
+    ClearMockPermissions();
+    SetMockSystemApp(false);
+}
+
+/**
+ * @tc.number   Telephony_Sim_CoreService_GetSlotIdBySimLabel_0100
+ * @tc.name    CoreService::GetSlotIdBySimLabel
+ * @tc.desc     Verify CoreService forwards the call to CoreServiceSim
+ */
+HWTEST_F(SimTest, Telephony_Sim_CoreService_GetSlotIdBySimLabel_0100, Function | MediumTest | Level3)
+{
+    std::shared_ptr<CoreService> mCoreService = std::make_shared<CoreService>();
+    auto coreServiceSim = std::make_shared<CoreServiceSim>();
+    auto mockSimManager = new MockSimManager();
+    coreServiceSim->simManager_ = std::shared_ptr<ISimManager>(mockSimManager);
+    mCoreService->coreServiceSim_ = coreServiceSim;
+
+    SetMockSystemApp(true);
+    SetMockPermission(Permission::GET_TELEPHONY_STATE, true);
+    SimLabel simLabel;
+    simLabel.simType = SimType::PSIM;
+    simLabel.index = 1;
+    EXPECT_CALL(*mockSimManager, GetSlotIdBySimLabel(testing::_)).WillOnce(testing::Return(2));
+    EXPECT_EQ(mCoreService->GetSlotIdBySimLabel(simLabel), 2);
+
+    ClearMockPermissions();
+    SetMockSystemApp(false);
+}
 #endif // TEL_TEST_UNSUPPORT
 } // namespace Telephony
 } // namespace OHOS

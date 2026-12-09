@@ -31,6 +31,7 @@
 
 namespace OHOS {
 namespace Telephony {
+const std::string INVALID_ICCID = "INVALID_ICCID";
 class SimManager;
 class MultiSimHelper;
 class MultiSimController : public TelEventHandler {
@@ -94,6 +95,7 @@ public:
     int32_t GetDefaultMainSlotByIccId();
     int32_t InsertEsimData(const std::string &iccId, int32_t esimLabel, const std::string &operatorName);
     int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel);
+    int32_t GetSlotIdBySimLabel(SimLabel simLabel);
     int32_t SetSimLabelIndex(int32_t simId, int32_t labelIndex);
     int32_t SetSimLabelIndexByIccId(const std::string &iccId, int32_t labelIndex);
     bool IsEsim(int32_t slotId);

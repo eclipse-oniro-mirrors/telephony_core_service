@@ -3767,6 +3767,34 @@ bool CoreServiceProxy::IsMultiSimsCapabilitySupported(int32_t slotId)
     bool result = reply.ReadBool();
     return result;
 }
+
+int32_t CoreServiceProxy::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    if (!WriteInterfaceToken(data)) {
+        TELEPHONY_LOGE("GetSlotIdBySimLabel WriteInterfaceToken is false");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+    if (!data.WriteInt32(static_cast<int32_t>(simLabel.simType)) || !data.WriteInt32(simLabel.index)) {
+        TELEPHONY_LOGE("GetSlotIdBySimLabel write data failed");
+        return TELEPHONY_ERR_WRITE_DATA_FAIL;
+    }
+    auto remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("GetSlotIdBySimLabel Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    TELEPHONY_LOGE("CoreServiceProxy::GetSlotIdBySimLabel");
+    int32_t error = remote->SendRequest(
+       static_cast<uint32_t>(CoreServiceInterfaceCode::GET_SLOTID_BY_SIMLABEL), data, reply, option);
+    if (error != ERR_NONE) {
+        TELEPHONY_LOGE("GetSlotIdBySimLabel failed, error code is %{public}d", error);
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return reply.ReadInt32();
+}
 // LCOV_EXCL_STOP
 } // namespace Telephony
 } // namespace OHOS

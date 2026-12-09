@@ -82,7 +82,6 @@ constexpr int32_t WAIT_FOR_SIM_SLOT_MAPPING_TIMEOUT = 5 * 1000;
 const std::string RIL_SET_PRIMARY_SLOT_SUPPORTED = "const.vendor.ril.set_primary_slot_support";
 static const std::string SIM_LABEL_STATE_PROP = "persist.ril.sim_switch";
 static const std::string IS_SIMSLOTS_MAPPING_PROP = "persist.telephony.is_simslots_mapping";
-static const std::string INVALID_ICCID = "INVALID_ICCID";
 static const std::string ESIM_SUPPORT_PARAM = "const.ril.esim_type";
 static const std::string LAST_DEACTIVE_PROFILE_SLOT0 = "persist.telephony.last_deactive_profile_slot0";
 static const std::string LAST_DEACTIVE_PROFILE_SLOT1 = "persist.telephony.last_deactive_profile_slot1";
@@ -2263,6 +2262,28 @@ int32_t MultiSimController::UpdateDBActiveByIccId(const std::string iccId, int32
         return TELEPHONY_ERR_DATABASE_WRITE_FAIL;
     }
     return TELEPHONY_ERR_SUCCESS;
+}
+
+int32_t MultiSimController::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    TELEPHONY_LOGI("GetSlotIdBySimLabel simType:%{public}d index:%{public}d",
+        static_cast<int>(simLabel.simType), simLabel.index);
+    std::shared_lock<ffrt::shared_mutex> lock(mutex_);
+    for (uint32_t slotId = 0; slotId < localCacheInfo_.size(); ++slotId) {
+        const SimRdbInfo &info = localCacheInfo_[slotId];
+        if (info.iccId.empty() || info.iccId == INVALID_ICCID) {
+            continue;
+        }
+        SimType simType = (info.isEsim != 0) ? SimType::ESIM : SimType::PSIM;
+        int32_t index = info.simLabelIndex;
+        if (simType == simLabel.simType && index == simLabel.index) {
+            TELEPHONY_LOGI("GetSlotIdBySimLabel matched slotId:%{public}d", slotId);
+            return static_cast<int32_t>(slotId);
+        }
+    }
+    TELEPHONY_LOGE("GetSlotIdBySimLabel no slot matched simType:%{public}d index:%{public}d",
+        static_cast<int>(simLabel.simType), simLabel.index);
+    return INVALID_VALUE;
 }
 
 void MultiSimController::UpdateActiveSimInProgress(int32_t slotId, int32_t enable)

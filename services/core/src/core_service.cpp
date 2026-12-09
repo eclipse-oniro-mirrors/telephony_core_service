@@ -1226,6 +1226,11 @@ bool CoreService::IsMultiSimsCapabilitySupported(int32_t slotId)
     return MultiSimsCapabilityMgr::IsMultiSimsCapabilitySupported(slotId);
 }
 
+int32_t CoreService::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    return coreServiceSim_->GetSlotIdBySimLabel(simLabel);
+}
+
 int32_t CoreService::StartHiddenCameraDetection(
     const sptr<IHiddenCameraDetectionCallback> &callback, const HiddenCameraDetectionConfig &config,
     const sptr<IRawParcelCallback> &rawCallback)
@@ -1278,5 +1283,7 @@ int32_t CoreService::KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &r
     rawCallback->Transfer([ret](MessageParcel &parcel) { parcel.WriteInt32(ret); }, dataTmp);
     return ret;
 }
+
+
 } // namespace Telephony
 } // namespace OHOS
