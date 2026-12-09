@@ -2082,17 +2082,17 @@ HWTEST_F(CoreServiceClientTest, StopManualNetworkScanCallback001, Function | Med
 }
 
 HWTEST_F(CoreServiceClientTest, GetSlotIdBySimLabel001, Function | MediumTest | Level1)
-
+{
     client->getProxyNullptr_ = true;
     SimLabel simLabel;
     simLabel.simType = SimType::PSIM;
     simLabel.index = 1;
     int32_t ret = client->GetSlotIdBySimLabel(simLabel);
     EXPECT_EQ(ret, TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL);
-
+}
 
 HWTEST_F(CoreServiceClientTest, GetSlotIdBySimLabel002, Function | MediumTest | Level1)
-
+{
     client->getProxyNullptr_ = false;
     SimLabel simLabel;
     simLabel.simType = SimType::PSIM;
@@ -2101,6 +2101,7 @@ HWTEST_F(CoreServiceClientTest, GetSlotIdBySimLabel002, Function | MediumTest | 
     int32_t ret = client->GetSlotIdBySimLabel(simLabel);
     EXPECT_EQ(ret, 3);
 
+}
 }
 }
 }
