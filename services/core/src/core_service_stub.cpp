@@ -96,6 +96,8 @@ void CoreServiceStub::AddHandlerNetWorkToMap()
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetNrOptionMode(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_NR_SSB_ID_INFO)] =
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetNrSsbIdInfo(data, reply); };
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::IS_NR_SUPPORTED)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnIsNrSupported(data, reply); };
 }
 
 void CoreServiceStub::AddHandlerDeviceToMap()
@@ -240,8 +242,6 @@ void CoreServiceStub::AddHandlerSimToMapExt()
         [this](MessageParcel &data, MessageParcel &reply) { return OnSendCallSetupRequestResult(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_CARD_TYPE)] =
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetCardType(data, reply); };
-    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::IS_NR_SUPPORTED)] =
-        [this](MessageParcel &data, MessageParcel &reply) { return OnIsNrSupported(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_SIM_SLOTID)] =
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetSlotId(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_SIM_SIMID)] =
