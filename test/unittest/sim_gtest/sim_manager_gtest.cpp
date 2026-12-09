@@ -1069,32 +1069,32 @@ HWTEST_F(SimManagerTest, UpdateDBActiveByIccId, Function | MediumTest | Level1)
 * @tc.desc     Branch coverage: null multiSimController_ and delegation to controller
 */
 HWTEST_F(SimManagerTest, GetSlotIdBySimLabelTest, Function | MediumTest | Level1)
+{
+    std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    auto simStateManagerPtr = std::make_shared<SimStateManager>(telRilManager);
+    auto telRilManagerWeak = std::weak_ptr<TelRilManager>(telRilManager);
+    auto simFileManagerPtr = std::make_shared<Telephony::SimFileManager>(
+        telRilManagerWeak, std::weak_ptr<Telephony::SimStateManager>(simStateManagerPtr));
+    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { simStateManagerPtr,
+        simStateManagerPtr };
+    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { simFileManagerPtr, simFileManagerPtr };
+    std::shared_ptr<Telephony::MultiSimController> multiSimController =
+        std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
 
-   std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
-   auto simStateManagerPtr = std::make_shared<SimStateManager>(telRilManager);
-   auto telRilManagerWeak = std::weak_ptr<TelRilManager>(telRilManager);
-   auto simFileManagerPtr = std::make_shared<Telephony::SimFileManager>(
-       telRilManagerWeak, std::weak_ptr<Telephony::SimStateManager>(simStateManagerPtr));
-   std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { simStateManagerPtr,
-       simStateManagerPtr };
-   std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { simFileManagerPtr, simFileManagerPtr };
-   std::shared_ptr<Telephony::MultiSimController> multiSimController =
-       std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
+    SimLabel simLabel;
+    simLabel.simType = SimType::PSIM;
+    simLabel.index = 1;
 
-   SimLabel simLabel;
-   simLabel.simType = SimType::PSIM;
-   simLabel.index = 1;
+    // multiSimController_ is nullptr -> TELEPHONY_ERR_LOCAL_PTR_NULL
+    simManager_->multiSimController_ = nullptr;
+    int32_t ret = simManager_->GetSlotIdBySimLabel(simLabel);
+    EXPECT_EQ(ret, TELEPHONY_ERR_LOCAL_PTR_NULL);
 
-   // multiSimController_ is nullptr -> TELEPHONY_ERR_LOCAL_PTR_NULL
-   simManager_->multiSimController_ = nullptr;
-   int32_t ret = simManager_->GetSlotIdBySimLabel(simLabel);
-   EXPECT_EQ(ret, TELEPHONY_ERR_LOCAL_PTR_NULL);
-
-   // valid multiSimController_ with empty cache -> delegate returns INVALID_VALUE
-   simManager_->multiSimController_ = multiSimController;
-   ret = simManager_->GetSlotIdBySimLabel(simLabel);
-   simManager_->multiSimController_ = nullptr;
-   EXPECT_EQ(ret, INVALID_VALUE);
-
+    // valid multiSimController_ with empty cache -> delegate returns INVALID_VALUE
+    simManager_->multiSimController_ = multiSimController;
+    ret = simManager_->GetSlotIdBySimLabel(simLabel);
+    simManager_->multiSimController_ = nullptr;
+    EXPECT_EQ(ret, INVALID_VALUE);
+}
 }
 }

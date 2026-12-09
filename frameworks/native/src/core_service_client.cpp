@@ -1951,8 +1951,8 @@ int32_t CoreServiceClient::GetSlotIdBySimLabel(SimLabel simLabel)
         TELEPHONY_LOGE("proxy is null!");
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
-   TELEPHONY_LOGE("CoreServiceClient::GetSlotIdBySimLabel");
-   return proxy->GetSlotIdBySimLabel(simLabel);
+    TELEPHONY_LOGE("CoreServiceClient::GetSlotIdBySimLabel");
+    return proxy->GetSlotIdBySimLabel(simLabel);
 }
 }  // namespace Telephony
 } // namespace OHOS

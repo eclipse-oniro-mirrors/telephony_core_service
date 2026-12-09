@@ -1123,12 +1123,9 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_UpdataCacheSetActiveStat
     newCache[0].iccId = "2164181618486135";
     newCache[1].iccId.clear();
     multiSimController->localCacheInfo_ = newCache;
- 
     auto result = multiSimController->UpdataCacheActiveState(0, 1, 0);
-
     result = multiSimController->UpdataCacheActiveState(0, 1, 0);
     EXPECT_EQ(result, TELEPHONY_ERR_ARRAY_OUT_OF_BOUNDS);
-
 }
  
 HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_UpdateDBSetActiveResult_001, Function | MediumTest | Level1)
@@ -2552,7 +2549,7 @@ HWTEST_F(MultiSimControllerTest, GetSimLabelFromVirtualModem_NoCacheNoLocal_Fail
     EXPECT_EQ(ret, TELEPHONY_ERR_SUCCESS);
 }
 
-HWTEST_F(MultiSimControllerTest, GetSimLabelFromVirtualModem_PendingCacheAlways_ReturnSuccess, Function | MediumTest | Level1)
+HWTEST_F(MultiSimControllerTest, GetSimLabelFromVirtualModem_PendingCacheAlways, Function | MediumTest | Level1)
 {
     std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
     std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { nullptr, nullptr };
@@ -2883,7 +2880,6 @@ HWTEST_F(MultiSimControllerTest, ApplySimLabelToCache_SuccessfulApply, Function 
     newCache[0].isEsim = false;
     newCache[0].simLabelIndex = PSIM1;
     multiSimController->localCacheInfo_ = newCache;
-    // All conditions met → apply to localCache, call SetSimLabelIndexByIccId (internally uses UpdateDataByIccId);
     multiSimController->ApplySimLabelToCache(0);
     EXPECT_EQ(multiSimController->virtualSimLabelCache_.count(0), 1);
     EXPECT_EQ(multiSimController->localCacheInfo_[0].simLabelIndex, ESIM1);

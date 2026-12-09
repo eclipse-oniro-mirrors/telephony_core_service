@@ -3788,7 +3788,7 @@ int32_t CoreServiceProxy::GetSlotIdBySimLabel(SimLabel simLabel)
     }
     TELEPHONY_LOGE("CoreServiceProxy::GetSlotIdBySimLabel");
     int32_t error = remote->SendRequest(
-       static_cast<uint32_t>(CoreServiceInterfaceCode::GET_SLOTID_BY_SIMLABEL), data, reply, option);
+        static_cast<uint32_t>(CoreServiceInterfaceCode::GET_SLOTID_BY_SIMLABEL), data, reply, option);
     if (error != ERR_NONE) {
         TELEPHONY_LOGE("GetSlotIdBySimLabel failed, error code is %{public}d", error);
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
