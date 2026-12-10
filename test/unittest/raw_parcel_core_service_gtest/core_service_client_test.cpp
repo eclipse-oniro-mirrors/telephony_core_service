@@ -2103,3 +2103,4 @@ HWTEST_F(CoreServiceClientTest, GetSlotIdBySimLabel002, Function | MediumTest | 
 }
 }
 }
+}
