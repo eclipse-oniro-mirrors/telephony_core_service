@@ -385,7 +385,6 @@ void EsimFile::ProcessEsimOpenChannel(const std::u16string &aid, const SimMessag
     } else {
         telRilManager_->SimOpenLogicalChannelWithPort(slotId_, appId, PARAMETER_TWO, COMMAND_PORT, response);
     }
-    return;
 }
 
 bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer &event)
