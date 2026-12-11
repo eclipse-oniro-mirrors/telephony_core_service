@@ -1106,9 +1106,9 @@ bool NapiUtil::MatchOneNumberParameter(napi_env env, const napi_value parameters
     TELEPHONY_LOGI("Match parmameter count %{public}zu", parameterCount);
     switch (parameterCount) {
         case ONLY_ONE_VALUE:
-            return NapiUtil::Matchparameters(env, parameters, { napi_number });
+            return NapiUtil::MatchParameters(env, parameters, { napi_number });
         case TWO_VALUE_LIMIT:
-            return NapiUtil::Matchparameters(env, parameters, { napi_number, napi_function });
+            return NapiUtil::MatchParameters(env, parameters, { napi_number, napi_function });
         default:
             return false;
     }

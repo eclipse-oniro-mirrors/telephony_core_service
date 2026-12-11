@@ -70,7 +70,7 @@ public:
     static std::string Get64StringFromValue(napi_env env, napi_value value);
     static void ConvertToArrayFromValue(napi_env env, napi_value arrayValue, std::vector<int32_t>& result);
     static napi_value CreateErrorMessageWithErrorCode(napi_env env, std::string msg, int32_t errorCode);
-    static napi_value MatchOneNumberParameter(napi_env env, const napi_value parameters[], const size_t parameterCount);
+    static bool MatchOneNumberParameter(napi_env env, const napi_value parameters[], const size_t parameterCount);
 
 private:
     static bool CreateParameterErrorMessageForJs(int32_t errorCode, JsErrorCode &jsErrorCode);
