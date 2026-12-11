@@ -1664,5 +1664,58 @@ HWTEST_F(MultiSimControllerTest, MultiSimControllerTest_IsEsimTstsMode_001, Func
     
     EXPECT_TRUE(multiSimController->localCacheInfo_.empty() || ret1 == false || ret2 == false || ret3 == false);
 }
+
+/**
+ * @tc.number   Telephony_Sim_MultiSimController_GetSlotIdBySimLabel_0100
+ * @tc.name     MultiSimController::GetSlotIdBySimLabel
+ * @tc.desc     Branch coverage: empty cache, psim/esim match, no match, invalid iccid skip
+ */
+HWTEST_F(MultiSimControllerTest, GetSlotIdBySimLabelTest, Function | MediumTest | Level1)
+{
+    std::shared_ptr<TelRilManager> telRilManager = std::make_shared<TelRilManager>();
+    std::vector<std::shared_ptr<Telephony::SimStateManager>> simStateManager = { nullptr, nullptr };
+    std::vector<std::shared_ptr<Telephony::SimFileManager>> simFileManager = { nullptr, nullptr };
+    std::shared_ptr<Telephony::MultiSimController> multiSimController =
+        std::make_shared<MultiSimController>(telRilManager, simStateManager, simFileManager);
+
+    // empty cache -> INVALID_VALUE
+    SimLabel psimQuery;
+    psimQuery.simType = SimType::PSIM;
+    psimQuery.index = 1;
+    EXPECT_EQ(multiSimController->GetSlotIdBySimLabel(psimQuery), INVALID_VALUE);
+
+    // populate cache: slot0 = PSIM index1, slot1 = ESIM index1
+    SimRdbInfo info0;
+    info0.iccId = "89860123456789012345";
+    info0.isEsim = 0;
+    info0.simLabelIndex = 1;
+    SimRdbInfo info1;
+    info1.iccId = "89860123456789099999";
+    info1.isEsim = 1;
+    info1.simLabelIndex = 1;
+    multiSimController->localCacheInfo_.push_back(info0);
+    multiSimController->localCacheInfo_.push_back(info1);
+
+    EXPECT_EQ(multiSimController->GetSlotIdBySimLabel(psimQuery), 0);
+
+    SimLabel esimQuery;
+    esimQuery.simType = SimType::ESIM;
+    esimQuery.index = 1;
+    EXPECT_EQ(multiSimController->GetSlotIdBySimLabel(esimQuery), 1);
+
+    // no matching index -> INVALID_VALUE
+    SimLabel noMatch;
+    noMatch.simType = SimType::PSIM;
+    noMatch.index = 9;
+    EXPECT_EQ(multiSimController->GetSlotIdBySimLabel(noMatch), INVALID_VALUE);
+
+    // invalid iccid entry is skipped -> still no match
+    SimRdbInfo bad;
+    bad.iccId = INVALID_ICCID;
+    bad.isEsim = 0;
+    bad.simLabelIndex = 9;
+    multiSimController->localCacheInfo_.push_back(bad);
+    EXPECT_EQ(multiSimController->GetSlotIdBySimLabel(noMatch), INVALID_VALUE);
+}
 }
 }

@@ -1943,5 +1943,16 @@ int32_t CoreServiceClient::KeepHiddenCameraDetection(int64_t timeoutMs)
     }
     return *result;
 }
+
+int32_t CoreServiceClient::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("proxy is null!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    TELEPHONY_LOGE("CoreServiceClient::GetSlotIdBySimLabel");
+    return proxy->GetSlotIdBySimLabel(simLabel);
+}
 }  // namespace Telephony
 } // namespace OHOS

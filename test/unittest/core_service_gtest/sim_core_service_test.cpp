@@ -32,6 +32,7 @@
 #include "telephony_ext_wrapper.h"
 #include "mock_i_raw_parcel_callback.h"
 #include "tel_ril_manager.h"
+#include "mock_sim_manager.h"
 
 namespace OHOS {
 namespace Telephony {

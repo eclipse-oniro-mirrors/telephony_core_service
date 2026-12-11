@@ -184,6 +184,7 @@ public:
         const sptr<IRawParcelCallback> &rawCallback) = 0;
     virtual int32_t StopHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) = 0;
     virtual int32_t KeepHiddenCameraDetection(const sptr<IRawParcelCallback> &rawCallback) = 0;
+    virtual int32_t GetSlotIdBySimLabel(SimLabel simLabel) = 0;
 protected:
     const int32_t ERROR = -1;
     const int32_t MIN_STRING_LE = 0;

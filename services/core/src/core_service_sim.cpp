@@ -1601,5 +1601,23 @@ int32_t CoreServiceSim::SetSimLabelIndex(int32_t simId, int32_t simLabelIndex, c
     });
     return TELEPHONY_ERR_SUCCESS;
 }
+
+int32_t CoreServiceSim::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
+        TELEPHONY_LOGE("Non-system applications use system APIs!");
+        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
+    }
+    if (simManager_ == nullptr) {
+        TELEPHONY_LOGE("CoreServiceSim::SendEnvelopeCmd simManager_ is nullptr");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    if (!TelephonyPermission::CheckPermission(Permission::GET_TELEPHONY_STATE)) {
+        TELEPHONY_LOGE("CoreServiceSim::SendEnvelopeCmd, Permission denied!");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    TELEPHONY_LOGE("CoreServiceSim::GetSlotIdBySimLabel");
+    return simManager_->GetSlotIdBySimLabel(simLabel);
+}
 } // namespace Telephony
 } // namespace OHOS

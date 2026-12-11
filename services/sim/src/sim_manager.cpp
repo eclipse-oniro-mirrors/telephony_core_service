@@ -1643,6 +1643,15 @@ int32_t SimManager::UpdateDBActiveByIccId(const std::string iccId, int32_t enabl
     }
     return multiSimController_->UpdateDBActiveByIccId(iccId, enable);
 }
+
+int32_t SimManager::GetSlotIdBySimLabel(SimLabel simLabel)
+{
+    if (multiSimController_ == nullptr) {
+        TELEPHONY_LOGE("GetSlotIdBySimLabel multiSimController_ is nullptr");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    return multiSimController_->GetSlotIdBySimLabel(simLabel);
+}
 } // namespace Telephony
 } // namespace OHOS
 // LOCV_EXCL_STOP
