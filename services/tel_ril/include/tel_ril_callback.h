@@ -42,7 +42,7 @@ public:
         const HDI::Ril::V1_1::SsNoticeInfo &ssNoticeInfo) override;
     int32_t CallRsrvccStatusNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo) override;
     int32_t EmcRescueCallEndNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
-        const HDI::RIL::V1_5::emcRescueCallEndInfo &emcRescueCallEndInfo) override;
+        const HDI::RIL::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo) override;
 
     int32_t SetEmergencyCallListResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo) override;
     int32_t GetEmergencyCallListResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,

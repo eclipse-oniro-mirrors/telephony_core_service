@@ -332,7 +332,7 @@ private:
     static const std::map<RadioEvent, RilFunc_Event> mapFunctions_;
     static const std::map<RadioEvent, RilFunc_Int_Event> mapFunctionsInt_;
     static const std::map<RadioEvent, RilFunc_Int_Int_Event> mapFunctionsIntInt_;
-    static const std::map<RadioEvent, RilFunc_Int_Int_Event> mapFunctionsIntLong_;
+    static const std::map<RadioEvent, RilFunc_Int_Long_Event> mapFunctionsIntLong_;
     static const std::map<RadioEvent, RilFunc_Int_String_Event> mapFunctionsIntString_;
 
     std::shared_ptr<ITelRilManager> telRilManager_ = nullptr;

@@ -181,9 +181,6 @@ void EmcRescueModeObserver::UpdateEmcRescueMode(int32_t emcRescueMode)
     OHOS::Uri settingUri(SETTINGS_DATASHARE_URI + std::string("&key=") + EMC_RESCUE_MODE);
     std::string value = std::to_string(emcRescueMode);
     int ret = settingHelper->Update(settingUri, EMC_RESCUE_MODE, value);
-    if (emcRescueMode == 0) {
-        userUri_ = "";
-    }
     if (ret != TELEPHONY_SUCCESS) {
         TELEPHONY_LOGE("UpdateEmcRescueMode fail");
     }

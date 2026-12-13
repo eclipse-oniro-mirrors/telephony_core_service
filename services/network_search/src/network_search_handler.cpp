@@ -252,7 +252,7 @@ const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandl
         } },
     { RadioEvent::RADIO_EMC_RESCUE_SIGNAL_RSRP,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
-            handler->EmcRescueRsrpUPdate(event);
+            handler->EmcRescueRsrpUpdate(event);
         } },
     { RadioEvent::DELAY_ENABLE_EMC_RESCUE,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
@@ -346,7 +346,7 @@ void NetworkSearchHandler::RegisterNetWorkSearchEvents()
 
 void NetworkSearchHandler::EmcRescueDelayStart()
 {
-    if (slotId != 0) {
+    if (slotId_ != 0) {
         return;
     }
     TELEPHONY_LOGI("EmcRescueDelayStart enter");

@@ -36,7 +36,7 @@
 using namespace OHOS::Telephony;
 namespace OHOS {
 static const int32_t SLOT_NUM = 2;
-static const int32_t BOOT_NUM = 2;
+static const int32_t BOOL_NUM = 2;
 static const int32_t INVALID_SLOTID = -1;
 constexpr int32_t SLEEP_TIME_SECONDS = 100000;
 
@@ -279,7 +279,7 @@ void EmcRescueModeControlProcess(const uint8_t *data, size_t size)
 
 void EmcRescueModeObserverProcess(const uint8_t *data, size_t size)
 {
-    auto emcRescueControl = DelayedSingleton<EmcRescueModeObserver>::GetInstance();
+    auto emcRescueObserver = DelayedSingleton<EmcRescueModeObserver>::GetInstance();
     emcRescueObserver->emcRescueStatusObserver_ = nullptr;
     emcRescueObserver->UnRegisterObserver();
     std::string searchSwitch(reinterpret_cast<const char*>(data), size);

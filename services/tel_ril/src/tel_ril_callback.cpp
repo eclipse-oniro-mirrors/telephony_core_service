@@ -73,7 +73,7 @@ int32_t TelRilCallback::CallRsrvccStatusNotify(const HDI::Ril::V1_1::RilRadioRes
 }
 
 int32_t TelRilCallback::EmcRescueCallEndNotify(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
-    const HDi::Ril::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo)
+    const HDI::Ril::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo)
 {
     return Notify(responseInfo, &TelRilManager::GetTelRilCall,
         &TelRilCall::EmcRescueCallEndNotify, emcRescueCallEndInfo);
@@ -998,7 +998,7 @@ int32_t TelRilCallback::SendSmsAckResponse(const HDI::Ril::V1_1::RilRadioRespons
 int32_t TelRilCallback::SendEmcRescueMessageResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
 {
     return Response(
-        responseInfo, &TelRilManager::SendEmcRescueMessageResponse, &TelRilSms::SendEmcRescueMessageResponse);
+        responseInfo, &TelRilManager::GetTelRilSms, &TelRilSms::SendEmcRescueMessageResponse);
 }
 
 int32_t TelRilCallback::CommonErrorResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)

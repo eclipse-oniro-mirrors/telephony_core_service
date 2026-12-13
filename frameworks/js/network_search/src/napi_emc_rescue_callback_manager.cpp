@@ -52,16 +52,16 @@ int32_t NapiEmcRescueCallbackManager::RegisterEmcRescueNetInfoCallback(EmcRescue
     return ret;
 }
 
-int32_t NapiEmcRescueCallbackManager::UnregisterEmcRescueNetInfoCallback(napi_env env, int32_t type)
+int32_t NapiEmcRescueCallbackManager::UnRegisterEmcRescueNetInfoCallback(napi_env env, int32_t type)
 {
     int32_t ret = TELEPHONY_SUCCESS;
-    ret = DelayedRefSingleton<CoreServiceClient>::GetInstance().UnregisterEmcRescueNetInfoCallback(type);
+    ret = DelayedRefSingleton<CoreServiceClient>::GetInstance().UnRegisterEmcRescueNetInfoCallback(type);
     if (type == NET_INFO_DATAIL) {
         (void)memset_s(&emcRescueNetCallback_, sizeof(EmcRescueNetCallback), 0, sizeof(EmcRescueNetCallback));
     } else if (type == NET_SIGNAL_LEVEL) {
         (void)memset_s(&emcRescueSignalLevelback_, sizeof(EmcRescueNetCallback), 0, sizeof(EmcRescueNetCallback));
     }
-    TELEPHONY_LOGI("UnregisterEmcRescueNetInfoCallback successfully");
+    TELEPHONY_LOGI("UnRegisterEmcRescueNetInfoCallback successfully");
     return ret;
 }
 

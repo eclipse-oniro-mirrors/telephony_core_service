@@ -48,6 +48,7 @@ public:
     virtual ~NetworkSearchHandler();
     bool Init();
     void RegisterOtherEvents();
+    void RegisterRilUnsolEvents();
     void UnregisterEvents();
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
     void GetSignalInfo(std::vector<sptr<SignalInformation>> &signals);
@@ -158,7 +159,7 @@ private:
     void EmcRescueModeStateUpdate(const AppExecFwk::InnerEvent::Pointer &event);
     void EmcRescueNetGroupUpdate(const AppExecFwk::InnerEvent::Pointer &event);
     void EmcRescueNetStatusUpdate(const AppExecFwk::InnerEvent::Pointer &event);
-    void EmcRescueRsrpUPdate(const AppExecFwk::InnerEvent::Pointer &event);
+    void EmcRescueRsrpUpdate(const AppExecFwk::InnerEvent::Pointer &event);
     void ConfigEmcRescueStatusDelay(const AppExecFwk::InnerEvent::Pointer &event);
     void DelayEnableEmcRescueBoot(const AppExecFwk::InnerEvent::Pointer &event);
     void GetEmcRescueCallsResponse(const AppExecFwk::InnerEvent::Pointer &event);

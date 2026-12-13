@@ -1689,7 +1689,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function |
     networkSearchHandler->EmcRescueModeStateUpdate(event);
     networkSearchHandler->EmcRescueNetGroupUpdate(event);
     networkSearchHandler->EmcRescueNetStatusUpdate(event);
-    networkSearchHandler->EmcRescueRsrpUPdate(event);
+    networkSearchHandler->EmcRescueRsrpUpdate(event);
     networkSearchHandler->ConfigEmcRescueStatusDelay(event);
     networkSearchHandler->DelayEnableEmcRescueBoot(event);
     networkSearchHandler->GetEmcRescueCallsResponse(event);
@@ -1701,7 +1701,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function |
     networkSearchHandler->EmcRescueModeStateUpdate(eventNull);
     networkSearchHandler->EmcRescueNetGroupUpdate(eventNull);
     networkSearchHandler->EmcRescueNetStatusUpdate(eventNull);
-    networkSearchHandler->EmcRescueRsrpUPdate(eventNull);
+    networkSearchHandler->EmcRescueRsrpUpdate(eventNull);
     networkSearchHandler->ConfigEmcRescueStatusDelay(eventNull);
     networkSearchHandler->DelayEnableEmcRescueBoot(eventNull);
     networkSearchHandler->GetEmcRescueCallsResponse(eventNull);
@@ -1725,7 +1725,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_008, Function |
     network.networkId = 0;
     network.rsrp = 0;
     std::shared_ptr<EmcRescueNetList> netList = std::make_shared<EmcRescueNetList>();
-    netList->num;
+    netList->num = 1;
     netList->netInfoList.push_back(network);
     DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
     AppExecFwk::InnerEvent::pointer event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netList);
@@ -1747,12 +1747,12 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_008, Function |
     netStatus->status = 1;
     netStatus->networkId = 0;
     event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netStatus);
-    networkSearchHandler->EmcRescueNetStatusUpdate(eventNull);
+    networkSearchHandler->EmcRescueNetStatusUpdate(event);
 
     std::shared_ptr<int32_t> rsrp = std::make_shared<int32_t>();
     *rsrp = 1;
     event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, rsrp);
-    networkSearchHandler->EmcRescueRsrpUPdate(event);
+    networkSearchHandler->EmcRescueRsrpUpdate(event);
 
     std::shared_ptr<CallInfoList> callList = std::make_shared<CallInfoList>();
     callList->callSize = 1;

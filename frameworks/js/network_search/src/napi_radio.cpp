@@ -1468,6 +1468,24 @@ static void NativeStartEmcRescueService(napi_env env, void *data)
     }
 }
 
+static void NativeStopEmcRescueService(napi_env env, void *data)
+{
+    if (data == nullptr) {
+        TELEPHONY_LOGE("NativeStopEmcRescueService data is nullptr");
+        NapiUtil::ThrowParameterError(env);
+        return;
+    }
+    auto asyncContext = (EmcRescueAsyncContext *)data;
+    asyncContext->result = -1;
+    asyncContext->errorCode =
+        DelayedRefSingleton<CoreServiceClient>::GetInstance().StopEmcRescueService(asyncContext->ueId);
+    TELEPHONY_LOGI("NativeStopEmcRescueService code %{public}d", asyncContext->errorCode);
+    if (asyncContext->errorCode == TELEPHONY_SUCCESS) {
+        asyncContext->resolved = TELEPHONY_SUCCESS;
+        asyncContext->result = 0;
+    }
+}
+
 static napi_value StartEmcRescueService(napi_env env, napi_callback_info info)
 {
     TELEPHONY_LOGI("StartEmcRescueService enter.");
@@ -3148,7 +3166,7 @@ static napi_value ObserverOnEmcRescueCallback(napi_env env, napi_callback_info i
         RegisterEmcRescueNetInfoCallback(env, thisVar, NET_RSRP, argv, argc);
     } else {
         TELEPHONY_LOGE("callbackType is not emcRescueNetInfoChange and is %{public}s", tmpStr.c_str());
-        ReportFunctionFailed(env, ELEPHONY_ERR_ARGUMENT_INVALID, "on_emcRescueNetInfoChange");
+        ReportFunctionFailed(env, TELEPHONY_ERR_ARGUMENT_INVALID, "on_emcRescueNetInfoChange");
     }
     napi_value result = nullptr;
     napi_get_undefined(env, &result);

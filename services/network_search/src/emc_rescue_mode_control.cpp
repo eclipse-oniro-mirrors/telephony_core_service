@@ -66,7 +66,7 @@ constexpr int64_t INIT_TIME = -1;
 constexpr const char *EMC_RESCUE_TYPE = "3";
 constexpr const char *SATE_OFF = "0";
 constexpr const char *SATE_STATE_PROP = "persist.telephony.satellite.satelliteStatus";
-constexpr const int64_t RUNNING_LOCKDEFAULT_TIMEOUT_MS = 10 * 1000;
+constexpr const int64_t RUNNING_LOCK_DEFAULT_TIMEOUT_MS = 10 * 1000;
 const std::string APP_TERMINATE_CALLID = "-2";
 
 bool EmcRescueModeControl::isInEmcRescueMode_ = false;
@@ -147,8 +147,8 @@ void EmcRescueModeControl::HandleEmcRescueModeChanged(int32_t state)
 int32_t EmcRescueModeControl::StopEmcRescueServiceInner()
 {
     netStatus_ = INIT_VALUE;
-    netDomainId = INIT_VALUE;
-    managerId = INIT_VALUE;
+    netDomainId_ = INIT_VALUE;
+    managerId_ = INIT_VALUE;
     hasNoticedToApp_ = false;
     signalLevel_ = 0;
     std::string tempStatus = std::to_string(CELLULAR_MODE);
@@ -602,7 +602,7 @@ void EmcRescueModeControl::ApplyRunningLock()
     }
     std::lock_guard<ffrt::mutex> lockGuard(mutexRunningLock_);
     if (emcRunningLock_ != nullptr) {
-        TELEPHONy_LOGI("emcRunningLock_ locked");
+        TELEPHONY_LOGI("emcRunningLock_ locked");
         emcRunningLock_->Lock(RUNNING_LOCK_DEFAULT_TIMEOUT_MS); // AUtomatic release after the 10s.
     }
 #endif
@@ -643,7 +643,7 @@ int64_t EmcRescueModeControl::GetCurrentTimeSeconds()
 
 std::string EmcRescueModeControl::GetCallingPkgName()
 {
-    uint32_t pid = IPCskeleton::GetCallingTokenId();
+    uint32_t pid = IPCSkeleton::GetCallingTokenId();
     Security::AccessToken::HapTokenInfo tokenInfo = Security::AccessToken::HapTokenInfo();
     Security::AccessToken::AccessTokenkit::GetHapTokenInfo(pid, tokenInfo);
     return tokenInfo.bundleName;

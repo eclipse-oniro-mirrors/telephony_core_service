@@ -35,7 +35,7 @@ int32_t EmcRescueNetInfoCallbackProxy::OnEmcRescueNetInfoChanged(
         TELEPHONY_LOGE("remote is nullptr!");
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
-    if (!data.WriteInterfaceTOken(EmcRescueNetInfoCallbackProxy::GetDescriptor())) {
+    if (!data.WriteInterfaceToken(EmcRescueNetInfoCallbackProxy::GetDescriptor())) {
         TELEPHONY_LOGE("write interface token failed");
         return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
     }
@@ -55,7 +55,7 @@ int32_t EmcRescueNetInfoCallbackProxy::OnEmcRescueSignalLevelChanged(int32_t sig
         TELEPHONY_LOGE("remote is nullptr!");
         return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
     }
-    if (!data.WriteInterfaceTOken(EmcRescueNetInfoCallbackProxy::GetDescriptor())) {
+    if (!data.WriteInterfaceToken(EmcRescueNetInfoCallbackProxy::GetDescriptor())) {
         TELEPHONY_LOGE("write interface token failed");
         return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
     }

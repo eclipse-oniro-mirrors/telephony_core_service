@@ -56,7 +56,7 @@ public:
     void RegisterAppStateChangeCallback();
     static void OnPropChanged(const char *key, const char *value, void *context);
 private:
-    class AppAwareObserver : public AppExecFwk::applicationStateObserverStub {
+    class AppAwareObserver : public AppExecFwk::ApplicationStateObserverStub {
     public:
         AppAwareObserver() = default;
         ~AppAwareObserver() = default;

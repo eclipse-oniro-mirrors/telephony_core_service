@@ -580,6 +580,11 @@ public:
         return 0;
     }
 
+    int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type)
+    {
+        return 0;
+    }
+
     int32_t GetRealSimCount() override
     {
         return 0;

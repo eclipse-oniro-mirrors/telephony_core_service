@@ -992,7 +992,7 @@ public:
      * @param type[in], The rescue type
      * @return Returns 0 on success, others on failure.
      */
-    int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback)
+    int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback);
 
     /**
      * @brief UnRegister emergencyc rescue information callback

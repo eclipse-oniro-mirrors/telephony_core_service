@@ -264,6 +264,7 @@ int32_t TelRilNetwork::EmcRescueNetStatusNotify(const HDI::Ril::V1_5::EmcRescueN
 }
 
 int32_t TelRilNetwork::EmcRescueNetGroupNotify(const HDI::Ril::V1_5::EmcRescueNetGroup emcRescueNetGroup)
+{
     std::shared_ptr<EmcRescueNetGroup> netGroup = std::make_shared<EmcRescueNetGroup>();
     netGroup->remoteId = emcRescueNetGroup.remoteId;
     netGroup->localId = emcRescueNetGroup.localId;

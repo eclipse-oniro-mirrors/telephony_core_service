@@ -347,6 +347,11 @@ int32_t TelRilSms::UpdateCdmaSimMessageResponse(const HDI::Ril::V1_1::RilRadioRe
     return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
 }
 
+int32_t TelRilSms::SendEmcRescueMessageResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo)
+{
+    return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
+}
+
 void TelRilSms::BuildSendSmsResultInfo(
     std::shared_ptr<SendSmsResultInfo> sendSmsResultInfo, const HDI::Ril::V1_1::SendSmsResultInfo &iSendSmsResultInfo)
 {

@@ -1833,7 +1833,7 @@ int32_t CoreServiceStub::OnRegisterEmcRescueNetInfoCallback(MessageParcel &data,
 int32_t CoreServiceStub::OnUnRegisterEmcRescueNetInfoCallback(MessageParcel &data, MessageParcel &reply)
 {
     int32_t type = data.ReadInt32();
-    int32_t result = UnregisterEmcRescueNetInfoCallback(type);
+    int32_t result = UnRegisterEmcRescueNetInfoCallback(type);
     bool ret = reply.WriteInt32(result);
     if (!ret) {
         TELEPHONY_LOGE("write reply failed.");
