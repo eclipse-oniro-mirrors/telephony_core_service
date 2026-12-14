@@ -1682,7 +1682,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function |
     auto networkSearchHandler =
         std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, INVALID_SLOTID);
     EXPECT_TRUE(networkSearchManager->OnInit());
-    AppExecFwk::InnerEvent::pointer event = AppExecFwk::InnerEvent::Get(0, 1);
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(0, 1);
     DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
     networkSearchHandler->EmcRescueNetListChange(event);
     networkSearchHandler->EmcRescueCellSignalDetected(event);
@@ -1695,7 +1695,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function |
     networkSearchHandler->GetEmcRescueCallsResponse(event);
     networkSearchHandler->OnRilAdapterHostDied(event);
 
-    AppExecFwk::InnerEvent::pointer eventNull(nullptr, nullptr);
+    AppExecFwk::InnerEvent::Pointer eventNull(nullptr, nullptr);
     networkSearchHandler->EmcRescueNetListChange(eventNull);
     networkSearchHandler->EmcRescueCellSignalDetected(eventNull);
     networkSearchHandler->EmcRescueModeStateUpdate(eventNull);
@@ -1728,7 +1728,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_008, Function |
     netList->num = 1;
     netList->netInfoList.push_back(network);
     DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
-    AppExecFwk::InnerEvent::pointer event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netList);
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netList);
     networkSearchHandler->EmcRescueNetListChange(event);
     networkSearchHandler->EmcRescueCellSignalDetected(event);
 

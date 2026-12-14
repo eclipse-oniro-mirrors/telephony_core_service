@@ -2081,7 +2081,6 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegEmcResNetInfoCallback_010
         telephonyService_ = GetProxy();
         TELEPHONY_LOGE("TelephonyTestService Remote service is null");
     } else {
-        int32_t type = 0;
         int ret = NetworkSearchTest::telephonyService_->RegisterEmcRescueNetInfoCallback(SLOT_ID, nullptr);
         EXPECT_EQ(TELEPHONY_ERR_ARGUMENT_NULL, ret);
     }
