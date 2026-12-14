@@ -2096,21 +2096,21 @@ void TelRilTest::EnableEmcRescueTest(int32_t slotId, std::shared_ptr<AppExecFwk:
     ASSERT_TRUE(syncResult);
 }
 
-/** 
-  * @brief Enable emc rescue network search test 
-  * 
-  * @param handler 
-  */ 
- void TelRilTest::EnableEmcRescueNetworkSearchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler) 
- { 
-     int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH); 
-     auto event = AppExecFwk::InnerEvent::Get(eventId); 
-     ASSERT_NE(telRilManager_, nullptr); 
-     event->SetOwner(handler);
-     telRilManager_->EnableEmcRescueNetworkSearch(slotId, 0, event); 
-     bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND); 
-     ASSERT_TRUE(syncResult); 
- }
+/**
+ * @brief Enable emc rescue network search test
+ *
+ * @param handler
+ */
+void TelRilTest::EnableEmcRescueNetworkSearchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
+{
+    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH);
+    auto event = AppExecFwk::InnerEvent::Get(eventId);
+    ASSERT_NE(telRilManager_, nullptr);
+    event->SetOwner(handler);
+    telRilManager_->EnableEmcRescueNetworkSearch(slotId, 0, event);
+    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
+    ASSERT_TRUE(syncResult);
+}
 
 /**
  * @brief Start emc rescue service test
