@@ -1886,7 +1886,7 @@ int32_t MultiSimController::GetSimTelephoneNumber(int32_t slotId, std::u16string
         TELEPHONY_LOGE("Out of range, slotId %{public}d", slotId);
         return TELEPHONY_ERR_NO_SIM_CARD;
     }
-    if (!telephoneNumber.empty() && telephoneNumber != Str8ToStr16(localCacheInfo_[slotId].phoneNumber)) {
+    if (!telephoneNumber.empty() && localCacheInfo_[slotId].phoneNumber.empty()) {
         TelFFRTUtils::Submit([=]() {
             int32_t ret = SetShowNumberToDB(slotId, telephoneNumber);
             TELEPHONY_LOGI("slotId %{public}d save impu phone number result: %{public}d", slotId, ret);

@@ -453,7 +453,7 @@ void SimStateHandle::HandleSimAbsent(int32_t slotId)
     EsimController::GetInstance().SetVerifyResult(slotId, false);
 #endif
     if (TELEPHONY_EXT_WRAPPER.cacheAssetPinForUpgrade_ != nullptr) {
-        TELEPHONY_EXT_WRAPPER.cacheAssetPinForUpgrade_(slotId, iccid_, PinOperationType::SIM_ABSENT, "");
+        TELEPHONY_EXT_WRAPPER.cacheAssetPinForUpgrade_(slotId, oldIccid_, PinOperationType::SIM_ABSENT, "");
     }
 }
 
