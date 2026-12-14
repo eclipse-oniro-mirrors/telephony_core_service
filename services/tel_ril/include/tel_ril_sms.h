@@ -81,7 +81,7 @@ public:
     int32_t SmsStatusReportNotify(const HDI::Ril::V1_1::SmsMessageInfo &smsMessageInfo);
     int32_t NewSmsStoredOnSimNotify(int32_t recordNumber, int32_t indicationType);
     int32_t CBConfigNotify(const HDI::Ril::V1_1::CBConfigReportInfo &cellBroadConfigReportInfo);
-    int32_t NewEmcRescueMessageNotify(const HDI::Ril::V1_5::EmcRescueMessage &emcRescueMessage);
+    int32_t NewEmcRescueMessageNotify(const HDI::Ril::V1_5::EmcRescueMessage emcRescueMessage);
 
 private:
     HDI::Ril::V1_1::GsmSmsMessageInfo ConstructGsmSendSmsRequestLinkList(std::string &smsPdu, std::string &pdu);
