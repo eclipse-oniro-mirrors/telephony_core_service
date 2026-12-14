@@ -616,7 +616,7 @@ void EmcRescueModeControl::ReleaseRunningLock()
         TELEPHONY_LOGE("emcRunningLock_ is nullptr or not used");
         return;
     }
-    emcRunningLock_->Unlock();
+    emcRunningLock_->UnLock();
     TELEPHONY_LOGI("emcRunningLock_ unlocked");
 #endif
 }
@@ -643,9 +643,9 @@ int64_t EmcRescueModeControl::GetCurrentTimeSeconds()
 
 std::string EmcRescueModeControl::GetCallingPkgName()
 {
-    uint32_t pid = IPCSkeleton::GetCallingTokenId();
+    uint32_t pid = IPCSkeleton::GetCallingTokenID();
     Security::AccessToken::HapTokenInfo tokenInfo = Security::AccessToken::HapTokenInfo();
-    Security::AccessToken::AccessTokenkit::GetHapTokenInfo(pid, tokenInfo);
+    Security::AccessToken::AccessTokenKit::GetHapTokenInfo(pid, tokenInfo);
     return tokenInfo.bundleName;
 }
 } // namespace Telephony

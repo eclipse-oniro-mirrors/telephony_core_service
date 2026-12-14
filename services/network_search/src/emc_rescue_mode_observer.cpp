@@ -248,7 +248,7 @@ void EmcRescueModeObserver::UnRegisterAppStateChangeCallback()
         TELEPHONY_LOGE("iAppMgr SA not ready, wait for the SA Added callback");
         return;
     }
-    iAppMgr->UnRegisterApplicationStateObserver(appAwareObserver_);
+    iAppMgr->UnregisterApplicationStateObserver(appAwareObserver_);
     TELEPHONY_LOGI("UnRegisterApplicationStateObserver successfully");
 }
 } // namespace Telephony
