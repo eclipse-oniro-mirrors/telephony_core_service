@@ -68,10 +68,6 @@ const std::string EMC_RESUCE_PRODUCT_SWITCH = "const.emergencycommunication.enab
 const std::string SWTICH_OFF_EXT = "false";
 const std::string SWTICH_ON_EXT = "true";
 const std::string SWTICH_OFF = "0";
-constexpr const char *SATE_STATE_PROP = "persist.telephony.satellite.satelliteStatus";
-constexpr const char *BDS_SATE_TYPE = "2";
-constexpr const char *TTS_SATE_TYPE = "1";
-constexpr const char *SATE_OFF = "0";
 constexpr int EMC_RESCUE_SIGNAL = 1;
 constexpr int CELLULAR_SIGNAL = 2;
 
