@@ -1001,7 +1001,7 @@ int32_t NetworkSearchManager::GetImei(int32_t slotId, std::u16string &imei)
     CheckOtherSlotImei(slotId, imei);
 }
 
-int32_t NetworkSearchManager::CheckOtherSlotImei(int32_t slotId, const std::u16string &imei)
+void NetworkSearchManager::CheckOtherSlotImei(int32_t slotId, const std::u16string &imei)
 {
     int32_t otherSlotId = slotId == SLOT_0 ? SLOT_1 :SLOT_0;
     if (otherSlotId >= static_cast<int32_t>(mapManagerInner_.size())) {
