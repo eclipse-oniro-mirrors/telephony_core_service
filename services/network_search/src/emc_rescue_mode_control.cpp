@@ -216,7 +216,7 @@ int32_t EmcRescueModeControl::StartEmcRescueService(int64_t ueId)
     int32_t primarySlot = CoreManagerInner::GetInstance().GetEmcRescueSlot();
     eventSender_->SendBase(primarySlot, RadioEvent::RADIO_START_HID2D_SERVICE, ENABLE, ueId);
     auto wait = emcRescueCon_.wait_for(lock, std::chrono::milliseconds(START_EMC_RESCUE_TIMEOUT_MS),
-        [this] { return isInEmcRescueMode_ == true; });
+        [] { return isInEmcRescueMode_ == true; });
     TELEPHONY_LOGI("StartEmcRescueService ueId: %{public}lld", static_cast<long long>(ueId));
     if (!wait) {
         CoreServiceHiSysEvent::WriteEmcRescueFaultEvent(
@@ -248,7 +248,7 @@ int32_t EmcRescueModeControl::StopEmcRescueService(int64_t ueId)
     eventSender_->SendBase(primarySlot, RadioEvent::RADIO_START_HID2D_SERVICE, DISABLE, ueId);
     TELEPHONY_LOGI("StopEmcRescueService enter");
     auto wait = emcRescueCon_.wait_for(lock, std::chrono::milliseconds(EMC_RESCUE_MODE_CHANGE_TIMEOUT_MS),
-        [this] { return isInEmcRescueMode_ == false; });
+        [] { return isInEmcRescueMode_ == false; });
     if (!wait) {
         return TELEPHONY_ERROR;
     }
