@@ -494,8 +494,14 @@ void CoreServiceCommonEventHub::HandleScreenOff(const EventFwk::CommonEventData 
 void CoreServiceCommonEventHub::HandleConnectivityChange(const EventFwk::CommonEventData &data)
 {
     const EventFwk::Want &want = data.GetWant();
+    int32_t isSupportInternet = want.GetIntParam("isSupportInternet", 0);
+    if (isSupportInternet != 1) {
+        TELEPHONY_LOGI("CoreServiceCommonEventHub HandleConnectivityChange isSupportInternet is not true");
+        return;
+    }
     int32_t netType = want.GetIntParam("NetType", 0);
     int32_t netConnState = data.GetCode();
+    TELEPHONY_LOGI("CoreServiceCommonEventHub HandleConnectivityChange, netType = %{public}d, netConnState = %{public}d", netType, netConnState);
 
     std::shared_lock<ffrt::shared_mutex> lock(callbacksMtx_);
     auto it = callbacks_.find(TelCommonEvent::CONNECTIVITY_CHANGE);
