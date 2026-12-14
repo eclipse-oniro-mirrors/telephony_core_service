@@ -2101,26 +2101,6 @@ void TelRilTest::EnableEmcRescueTest(int32_t slotId, std::shared_ptr<AppExecFwk:
 }
 
 /**
- * @brief Enable emc rescue network search test
- *
- * @param handler
- */
-void TelRilTest::EnableEmcRescueNetworkSearchTest(int32_t slotId, std::shared_ptr<AppExecFwk::EventHandler> handler)
-{
-    int32_t eventId = static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH);
-    auto event = AppExecFwk::InnerEvent::Get(eventId);
-    ASSERT_NE(event, nullptr);
-    ASSERT_NE(telRilManager_, nullptr);
-    event->SetOwner(handler);
-    TELEPHONY_LOGI("TelRilTest::EnableEmcRescueNetworkSearch -->");
-    int state = 0;
-    telRilManager_->EnableEmcRescueNetworkSearch(slotId, state, event);
-    TELEPHONY_LOGI("TelRilTest::EnableEmcRescueNetworkSearch --> finished");
-    bool syncResult = WaitGetResult(eventId, handler, WAIT_TIME_SECOND);
-    ASSERT_TRUE(syncResult);
-}
-
-/**
  * @brief Start emc rescue service test
  *
  * @param handler
