@@ -48,6 +48,7 @@ const int32_t SYS_PARAMETER_SIZE = 256;
 const int32_t INVALID_DELAY_TIME = 0;
 const int32_t SLOT_0 = 0;
 const int32_t SLOT_1 = 1;
+constexpr int32_t SLOT_2 = 2;
 
 constexpr const char *NO_DELAY_TIME__CONFIG = "0";
 constexpr const char *CFG_TECH_UPDATE_TIME = "persist.radio.cfg.update.time";
