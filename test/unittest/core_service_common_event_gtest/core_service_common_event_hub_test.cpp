@@ -46,6 +46,18 @@ private:
         data.SetWant(want);
         hub->OnReceiveEvent(data);
     }
+
+    void EmitConnectivityEvent(const std::shared_ptr<CoreServiceCommonEventHub> &hub, int32_t isSupportInternet)
+    {
+        AAFwk::Want want;
+        want.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_CONNECTIVITY_CHANGE);
+        want.SetParam("isSupportInternet", isSupportInternet);
+        want.SetParam("NetType", 0);
+        EventFwk::CommonEventData data;
+        data.SetWant(want);
+        data.SetCode(0);
+        hub->OnReceiveEvent(data);
+    }
 };
 
 namespace {
@@ -242,7 +254,6 @@ TEST_EVENT_DYNAMIC(CallStateChanged, COMMON_EVENT_CALL_STATE_CHANGED);
 TEST_EVENT_DYNAMIC(SimCardDefaultDataSubscriptionChanged, COMMON_EVENT_SIM_CARD_DEFAULT_DATA_SUBSCRIPTION_CHANGED);
 TEST_EVENT_DYNAMIC(ScreenOn, COMMON_EVENT_SCREEN_ON);
 TEST_EVENT_DYNAMIC(ScreenOff, COMMON_EVENT_SCREEN_OFF);
-TEST_EVENT_DYNAMIC(ConnectivityChange, COMMON_EVENT_CONNECTIVITY_CHANGE);
 TEST_EVENT_DYNAMIC(PowerSaveModeChanged, COMMON_EVENT_POWER_SAVE_MODE_CHANGED);
 TEST_EVENT_DYNAMIC(Charging, COMMON_EVENT_CHARGING);
 TEST_EVENT_DYNAMIC(Discharging, COMMON_EVENT_DISCHARGING);
@@ -251,6 +262,52 @@ TEST_EVENT_DYNAMIC(AirplaneModeChanged, COMMON_EVENT_AIRPLANE_MODE_CHANGED);
 TEST_EVENT_DYNAMIC(SetPrimarySlotStatus, COMMON_EVENT_SET_PRIMARY_SLOT_STATUS);
 TEST_EVENT_DYNAMIC(SecondMounted, COMMON_EVENT_SECOND_MOUNTED);
 TEST_EVENT_DYNAMIC(BundleScanFinished, COMMON_EVENT_BUNDLE_SCAN_FINISHED);
+
+HWTEST_F(CoreServiceCommonEventHubTest, OnReceiveEvent_ConnectivityChange_DynamicRegister_001,
+    Function | MediumTest | Level1)
+{
+    auto hub = std::make_shared<CoreServiceCommonEventHub>();
+    hub->Init();
+    auto callback = std::make_shared<MockCoreServiceCommonEventCallback>();
+ 
+    EXPECT_CALL(*callback, OnConnectivityChange).Times(0);
+    EmitConnectivityEvent(hub, 1);
+ 
+    hub->RegisterCallback(callback, GetAllEvents());
+ 
+    EXPECT_CALL(*callback, OnConnectivityChange).Times(1);
+    EmitConnectivityEvent(hub, 1);
+    usleep(SLEEP_TIME_US);
+    Mock::VerifyAndClear(callback.get());
+}
+ 
+HWTEST_F(CoreServiceCommonEventHubTest, OnReceiveEvent_ConnectivityChange_SupportInternet_001,
+    Function | MediumTest | Level1)
+{
+    auto hub = std::make_shared<CoreServiceCommonEventHub>();
+    hub->Init();
+    auto callback = std::make_shared<MockCoreServiceCommonEventCallback>();
+    hub->RegisterCallback(callback, GetAllEvents());
+ 
+    EXPECT_CALL(*callback, OnConnectivityChange).Times(1);
+    EmitConnectivityEvent(hub, 1);
+    usleep(SLEEP_TIME_US);
+    Mock::VerifyAndClear(callback.get());
+}
+ 
+HWTEST_F(CoreServiceCommonEventHubTest, OnReceiveEvent_ConnectivityChange_NotSupportInternet_001,
+    Function | MediumTest | Level1)
+{
+    auto hub = std::make_shared<CoreServiceCommonEventHub>();
+    hub->Init();
+    auto callback = std::make_shared<MockCoreServiceCommonEventCallback>();
+    hub->RegisterCallback(callback, GetAllEvents());
+ 
+    EXPECT_CALL(*callback, OnConnectivityChange).Times(0);
+    EmitConnectivityEvent(hub, 0);
+    usleep(SLEEP_TIME_US);
+    Mock::VerifyAndClear(callback.get());
+}
 
 }  // namespace Telephony
 }  // namespace OHOS

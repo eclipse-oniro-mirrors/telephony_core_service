@@ -494,6 +494,11 @@ void CoreServiceCommonEventHub::HandleScreenOff(const EventFwk::CommonEventData 
 void CoreServiceCommonEventHub::HandleConnectivityChange(const EventFwk::CommonEventData &data)
 {
     const EventFwk::Want &want = data.GetWant();
+    int32_t isSupportInternet = want.GetIntParam("isSupportInternet", 0);
+    if (isSupportInternet != 1) {
+        TELEPHONY_LOGI("HandleConnectivityChange isSupportInternet is not true");
+        return;
+    }
     int32_t netType = want.GetIntParam("NetType", 0);
     int32_t netConnState = data.GetCode();
 
