@@ -501,7 +501,6 @@ void CoreServiceCommonEventHub::HandleConnectivityChange(const EventFwk::CommonE
     }
     int32_t netType = want.GetIntParam("NetType", 0);
     int32_t netConnState = data.GetCode();
-    TELEPHONY_LOGI("HandleConnectivityChange netType = %{public}d, netConnState = %{public}d", netType, netConnState);
 
     std::shared_lock<ffrt::shared_mutex> lock(callbacksMtx_);
     auto it = callbacks_.find(TelCommonEvent::CONNECTIVITY_CHANGE);
