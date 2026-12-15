@@ -999,6 +999,10 @@ int32_t NetworkSearchManager::GetImei(int32_t slotId, std::u16string &imei)
         return TELEPHONY_ERR_SUCCESS;
     }
     CheckOtherSlotImei(slotId, imei);
+    if (FindManagerInner(SLOT_2) != nullptr) {
+        eventSender_ -> SendBase(SLOT_2, RadioEvent::RADIO_GET_IMEI);
+    }
+    return TELEPHONY_ERR_SUCCESS;
 }
 
 void NetworkSearchManager::CheckOtherSlotImei(int32_t slotId, const std::u16string &imei)
