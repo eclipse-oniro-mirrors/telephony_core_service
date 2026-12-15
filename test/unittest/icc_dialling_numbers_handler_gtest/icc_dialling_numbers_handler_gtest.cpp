@@ -345,12 +345,10 @@ HWTEST_F(IccDiallingNumbersHandlerTest, Telephony_IccDiallingNumbersHandler_0013
     std::shared_ptr<IccFileController> iccFileController = std::make_shared<SimFileController>(1);
     ASSERT_NE(iccFileController, nullptr);
     auto diallingNumberHandler = std::make_shared<IccDiallingNumbersHandler>(iccFileController);
-
     IccFileData fd;
     fd.resultData = "0203112233FFFFFFFFFFFFFFFF";
     auto objectUnique = std::make_unique<ControllerToFileMsg>(nullptr, &fd);
     int eventParam = 1;
-
     AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(1, objectUnique, eventParam);
     ASSERT_NE(event, nullptr);
     diallingNumberHandler->ProcessEvent(event);

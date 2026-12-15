@@ -129,6 +129,7 @@ void IccDiallingNumbersManager::ProcessLoadDone(const AppExecFwk::InnerEvent::Po
         TELEPHONY_LOGE("ProcessDiallingNumberLoadDone: get null pointer!!!");
     }
     TELEPHONY_LOGI("IccDiallingNumbersManager::ProcessLoadDone: end");
+    std::unique_lock<ffrt::mutex> lock(mtx_);
     hasQueryEventDone_ = true;
     processWait_.notify_all();
 }
