@@ -16,6 +16,7 @@
 #ifndef TELEPHONY_TELEPHONY_TYPES_H
 #define TELEPHONY_TELEPHONY_TYPES_H
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -54,7 +55,7 @@ const int32_t DC_MAX_SLOT_COUNT = 2;
 const int32_t DC_MD_MAX_SLOT_COUNT = 8;
 const int32_t DC_MD_MAX_SLOT_ID = 7;
 std::atomic<int32_t> maxRealSlotCount_ = 0;
-int32_t maxSlotCount_ = 0;
+std::atomic<int32_t> maxSlotCount_ = 0;
 int32_t esimDefaultSlotId_ = ESIM_DEFAULT_SLOTID;
 int32_t vSimModemCount_ = VSIM_DEFAULT_VALUE;
 constexpr const char *SATELLITE_DEFAULT_VALUE = "0";
@@ -99,7 +100,7 @@ inline T GetVirtualModemSwitch()
 template<typename T>
 T GetMaxSlotCount()
 {
-    if (maxSlotCount_ == 0) {
+    if (maxSlotCount_.load() == 0) {
         char simSlotCount[SYSPARA_SIZE] = { 0 };
         GetParameter(TEL_SIM_SLOT_COUNT, DEFAULT_SLOT_COUNT, simSlotCount, SYSPARA_SIZE);
         char *endptr = nullptr;
@@ -108,21 +109,21 @@ T GetMaxSlotCount()
         if (errno != 0 || endptr == simSlotCount || *endptr != '\0' || val < 0 || val > DC_MD_MAX_SLOT_ID + 1) {
             val = std::atoi(DEFAULT_SLOT_COUNT);
         }
-        maxSlotCount_ = static_cast<int32_t>(val);
+        maxSlotCount_.store(static_cast<int32_t>(val));
         char productDeviceType[SYSPARA_SIZE] = { 0 };
         GetParameter(PRODUCT_DEVICE_TYPE, "", productDeviceType, SYSPARA_SIZE);
         if ((strcmp(productDeviceType, "2in1") == 0 || strcmp(productDeviceType, "tablet") == 0) &&
-            GetVirtualModemSwitch<bool>() && (maxSlotCount_ < DC_MAX_SLOT_COUNT)) {
-            maxSlotCount_ = DC_MAX_SLOT_COUNT;
+            GetVirtualModemSwitch<bool>() && (maxSlotCount_.load() < DC_MAX_SLOT_COUNT)) {
+            maxSlotCount_.store(DC_MAX_SLOT_COUNT);
         }
     }
-    return maxSlotCount_;
+    return maxSlotCount_.load();
 }
 
 template<typename T>
 T GetMaxSlotCountMd()
 {
-    if (maxSlotCount_ == 0) {
+    if (maxSlotCount_.load() == 0) {
         char simSlotCount[SYSPARA_SIZE] = { 0 };
         GetParameter(TEL_SIM_SLOT_COUNT, DEFAULT_SLOT_COUNT, simSlotCount, SYSPARA_SIZE);
         char *endptr = nullptr;
@@ -131,23 +132,23 @@ T GetMaxSlotCountMd()
         if (errno != 0 || endptr == simSlotCount || *endptr != '\0' || val < 0 || val > DC_MD_MAX_SLOT_ID + 1) {
             val = std::atoi(DEFAULT_SLOT_COUNT);
         }
-        maxSlotCount_ = static_cast<int32_t>(val);
+        maxSlotCount_.store(static_cast<int32_t>(val));
         if (GetVirtualModemSwitch<bool>()) {
             char productDeviceType[SYSPARA_SIZE] = { 0 };
             GetParameter(PRODUCT_DEVICE_TYPE, "", productDeviceType, SYSPARA_SIZE);
             if ((strcmp(productDeviceType, "2in1") == 0 || strcmp(productDeviceType, "tablet") == 0) &&
-                maxSlotCount_ <= DC_MAX_SLOT_COUNT) {
-                maxSlotCount_ = DC_MAX_SLOT_COUNT;
+                maxSlotCount_.load() <= DC_MAX_SLOT_COUNT) {
+                maxSlotCount_.store(DC_MAX_SLOT_COUNT);
             }
             char multiDeviceEnable[SYSPARA_SIZE] = { 0 };
             GetParameter(DISTRIBUTEMODEM_MULTIDEVICE_ENABLE, DISTRIBUTEMODEM_MULTIDEVICE_ENABLE_DEFAULT,
                 multiDeviceEnable, SYSPARA_SIZE);
-            if (strcmp(multiDeviceEnable, ENABLE_TRUE) == 0 && (maxSlotCount_ < DC_MD_MAX_SLOT_COUNT)) {
-                maxSlotCount_ = DC_MD_MAX_SLOT_COUNT;
+            if (strcmp(multiDeviceEnable, ENABLE_TRUE) == 0 && (maxSlotCount_.load() < DC_MD_MAX_SLOT_COUNT)) {
+                maxSlotCount_.store(DC_MAX_SLOT_COUNT);
             }
         }
     }
-    return maxSlotCount_;
+    return maxSlotCount_.load();
 }
 
 template<typename T>

@@ -374,6 +374,7 @@ private:
     int32_t InitModuleBySlotId(int32_t slotId);
     int32_t GetDelayNotifyTime();
     int32_t ConvertNetworkModeToCapabilityType(int32_t preferredNetwork);
+    void CheckOtherSlotImei(int32_t slotId, const std::u16string &imei);
 
 private:
     struct ImsRegInfoCallbackRecord {

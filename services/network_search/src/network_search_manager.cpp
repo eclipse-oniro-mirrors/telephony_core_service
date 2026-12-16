@@ -48,6 +48,7 @@ const int32_t SYS_PARAMETER_SIZE = 256;
 const int32_t INVALID_DELAY_TIME = 0;
 const int32_t SLOT_0 = 0;
 const int32_t SLOT_1 = 1;
+constexpr int32_t SLOT_2 = 2;
 
 constexpr const char *NO_DELAY_TIME__CONFIG = "0";
 constexpr const char *CFG_TECH_UPDATE_TIME = "persist.radio.cfg.update.time";
@@ -951,6 +952,7 @@ void NetworkSearchManager::SetImei(int32_t slotId, std::u16string imei)
 {
     auto inner = FindManagerInner(slotId);
     if (inner != nullptr) {
+        std::unique_lock<ffrt::mutex> lock(inner->mutex_);
         inner->imei_ = imei;
     }
 }
@@ -959,6 +961,7 @@ void NetworkSearchManager::SetImeiSv(int32_t slotId, std::u16string imeiSv)
 {
     auto inner = FindManagerInner(slotId);
     if (inner != nullptr) {
+        std::unique_lock<ffrt::mutex> lock(inner->mutex_);
         inner->imeiSv_ = imeiSv;
     }
 }
@@ -982,32 +985,53 @@ int32_t NetworkSearchManager::GetImei(int32_t slotId, std::u16string &imei)
         return TELEPHONY_ERR_SUCCESS;
     }
 #endif // CORE_SERVICE_SATELLITE
-    if (inner->imei_.empty()) {
+    std::u16string cachedImei;
+    {
+        std::unique_lock<ffrt::mutex> lock(inner->mutex_);
+        cachedImei = inner->imei_;
+    }
+    if (cachedImei.empty()) {
         eventSender_->SendBase(slotId, RadioEvent::RADIO_GET_IMEI);
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
-    imei = inner->imei_;
+    imei = cachedImei;
     if (imei.empty()) {
         TELEPHONY_LOGI("imei is empty");
         return TELEPHONY_ERR_SUCCESS;
     }
-    int32_t otherSlotId = slotId == SLOT_0 ? SLOT_1 : SLOT_0;
-    if (otherSlotId < static_cast<int32_t>(mapManagerInner_.size())) {
-        auto otherInner = FindManagerInner(otherSlotId);
-        if (otherInner != nullptr) {
-            std::u16string otherImei = otherInner->imei_;
-            if (otherImei.empty()) {
-                TELEPHONY_LOGI("otherImei is empty");
-            } else if (otherImei == imei) {
-                eventSender_->SendBase(slotId, RadioEvent::RADIO_GET_IMEI);
-                eventSender_->SendBase(otherSlotId, RadioEvent::RADIO_GET_IMEI);
-                TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d, imei is same", slotId, otherSlotId);
-            } else {
-                TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d, imei is different", slotId, otherSlotId);
-            }
-        }
+    CheckOtherSlotImei(slotId, imei);
+    if (FindManagerInner(SLOT_2) != nullptr) {
+        eventSender_ -> SendBase(SLOT_2, RadioEvent::RADIO_GET_IMEI);
     }
     return TELEPHONY_ERR_SUCCESS;
+}
+
+void NetworkSearchManager::CheckOtherSlotImei(int32_t slotId, const std::u16string &imei)
+{
+    int32_t otherSlotId = slotId == SLOT_0 ? SLOT_1 :SLOT_0;
+    if (otherSlotId >= static_cast<int32_t>(mapManagerInner_.size())) {
+        return;
+    }
+    auto otherInner = FindManagerInner(otherSlotId);
+    if (otherInner == nullptr) {
+        return;
+    }
+    std::u16string otherImei;
+    {
+        std::unique_lock<ffrt::mutex> lock(otherInner->mutex_);
+        otherImei = otherInner->imei_;
+    }
+    if (otherImei.empty()) {
+        TELEPHONY_LOGI("otherImei is empty");
+        return;
+    }
+    if (otherImei != imei) {
+        TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d,imei is different", slotId, otherSlotId);
+        return;
+    }
+    eventSender_->SendBase(slotId, RadioEvent::RADIO_GET_IMEI);
+    eventSender_->SendBase(otherSlotId, RadioEvent::RADIO_GET_IMEI);
+    TELEPHONY_LOGI("slotId:%{public}d, otherSlotId:%{public}d,imei is same", slotId, otherSlotId);
 }
 
 int32_t NetworkSearchManager::GetImeiSv(int32_t slotId, std::u16string &imeiSv)
