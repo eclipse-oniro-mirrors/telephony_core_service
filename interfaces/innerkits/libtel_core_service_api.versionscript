@@ -38,6 +38,7 @@
       *GsmSignalInformation*;
       *ImsCoreServiceCallbackProxy*;
       *ImsRegInfoCallbackStub*;
+      *EmcRescueNetInfoCallbackStub*;
       *INetworkSearchCallbackStub*;
       *LteCellInformation*;
       *LteSignalInformation*;

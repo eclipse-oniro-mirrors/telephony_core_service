@@ -65,6 +65,8 @@
 #include "token_setproc.h"
 #include "nativetoken_kit.h"
 #include "ims_reg_info_callback_stub.h"
+#include "emc_rescue_net_info_callback_stub.h"
+#include "emc_rescue_mode_observer.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -119,6 +121,26 @@ int32_t ImsRegInfoCallbackTest::OnImsRegInfoChanged(int32_t slotId, ImsServiceTy
     return TELEPHONY_SUCCESS;
 }
 
+class EmcRescueNetInfoCallbackTest : public EmcRescueNetInfoCallbackStub {
+public:
+    int32_t OnEmcRescueNetInfoChanged(int32_t status, int32_t networkId, int32_t remoteId) override;
+    int32_t OnEmcRescueSignalLevelChanged(int32_t signalLevel) override;
+};
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueNetInfoChanged(int32_t status,
+    int32_t networkId, int32_t remoteId)
+{
+    TELEPHONY_LOGI("status: %{public}d, networkId: %{public}d, remoteId: %{public}d",
+        status, networkId, remoteId);
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueSignalLevelChanged(int32_t signalLevel)
+{
+    TELEPHONY_LOGI("signalLevel: %{public}d", signalLevel);
+    return TELEPHONY_SUCCESS;
+}
+
 /**
  * @tc.number   Telephony_NetworkSearchManager2_001
  * @tc.name     test branch
@@ -159,6 +181,41 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager2_001, Function 
     bool isGsm = false;
     EXPECT_EQ(networkSearchManager->IsGsm(SLOT_ID_0, isGsm), TELEPHONY_SUCCESS);
     EXPECT_EQ(networkSearchManager->IsCdma(SLOT_ID_0, isGsm), TELEPHONY_SUCCESS);
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearchManager2_002
+ * @tc.name     test branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager2_002, Function | MediumTest | Level1)
+{
+    AccessToken token;
+    int32_t tokenId = 0;
+    auto telRilManager = std::make_shared<TelRilManager>();
+    EXPECT_TRUE(telRilManager->OnInit());
+    CoreManagerInner::GetInstance().SetTelRilMangerObj(telRilManager);
+    auto &client = CoreServiceClient::GetInstance();
+    auto slotCount = client.GetMaxSimCount();
+    std::shared_ptr<SimManager> simManager = std::make_shared<SimManager>(telRilManager);
+    EXPECT_TRUE(simManager->OnInit(slotCount));
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    EXPECT_TRUE(networkSearchManager->OnInit());
+    std::shared_ptr<NetworkSearchManagerInner> inner = std::make_shared<NetworkSearchManagerInner>();
+    EXPECT_TRUE(networkSearchManager->InitPointer(inner, SLOT_ID_0));
+
+    sptr<EmcRescueNetInfoCallback> netCallback = new EmcRescueNetInfoCallbackTest;
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    EXPECT_EQ(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, netCallback),
+        TELEPHONY_SUCCESS);
+    EXPECT_NE(networkSearchManager->RegisterEmcRescueNetInfoCallback(tokenId, 0, nullptr),
+        TELEPHONY_SUCCESS);
+    int64_t ueId = 0;
+    EXPECT_NE(networkSearchManager->StartEmcRescueService(ueId), TELEPHONY_SUCCESS);
+    EXPECT_EQ(networkSearchManager->IsInEmcRescueMode(), false);
+    EXPECT_NE(networkSearchManager->StopEmcRescueService(ueId), TELEPHONY_SUCCESS);
+    EXPECT_EQ(networkSearchManager->ConfigEmcRescueStatusDelay(SLOT_ID_0, 0, true), TELEPHONY_SUCCESS);
+    EXPECT_EQ(networkSearchManager->GetEmcRescueCalls(SLOT_ID_0), TELEPHONY_SUCCESS);
 }
 
 /**

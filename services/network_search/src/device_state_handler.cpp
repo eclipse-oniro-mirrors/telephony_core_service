@@ -21,6 +21,8 @@
 #endif
 #include "telephony_log_wrapper.h"
 #include "parameters.h"
+#include "emc_rescue_mode_control.h"
+#include "emc_rescue_mode_observer.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -28,6 +30,7 @@ namespace {
 const uint32_t CELL_REQUEST_SHORT_INTERVAL = 2; // This is the minimum interval in seconds for cell requests
 const uint32_t CELL_REQUEST_LONG_INTERVAL = 10; // This is the maximum interval in seconds for cell requests
 const std::string SHUTDOWN_PARAM = "sys.shutdown.requested";
+constexpr int CELLULAR_MODE = 0;
 } // namespace
 
 DeviceStateHandler::DeviceStateHandler(
@@ -94,6 +97,8 @@ void DeviceStateHandler::ProcessShutDown()
         return;
     }
     nsm->SetRadioState(slotId_, false, 0);
+    DelayedSingleton<EmcRescueModeControl>::GetInstance()->RecoverSimAccountStatus();
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->UpdateEmcRescueMode(CELLULAR_MODE);
 }
 
 void DeviceStateHandler::UpdateDeviceState(bool isEnterStrMode)

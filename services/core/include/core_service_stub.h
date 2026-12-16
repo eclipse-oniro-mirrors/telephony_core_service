@@ -38,6 +38,7 @@ private:
     void AddHandlerVoiceMailToMap();
     void AddHandlerPdpProfileToMap();
     void AddHandlerOpkeyVersionToMap();
+    void AddHandlerEmcRescueToMap();
     void AddHandlerEsimToMap();
     void AddHandlerManualScanToMap();
     void AddHandlerCapabilityToMap();
@@ -150,6 +151,10 @@ private:
     int32_t OnGetSimIO(MessageParcel &data, MessageParcel &reply);
     int32_t OnGetSimLabel(MessageParcel &data, MessageParcel &reply);
     int32_t OnGetAllSimAccountInfoList(MessageParcel &data, MessageParcel &reply);
+    int32_t OnStartEmcRescueService(MessageParcel &data, MessageParcel &reply);
+    int32_t OnStopEmcRescueService(MessageParcel &data, MessageParcel &reply);
+    int32_t OnRegisterEmcRescueNetInfoCallback(MessageParcel &data, MessageParcel &reply);
+    int32_t OnUnRegisterEmcRescueNetInfoCallback(MessageParcel &data, MessageParcel &reply);
     int32_t OnSendApduData(MessageParcel &data, MessageParcel &reply);
     int32_t OnGetRealSimCount(MessageParcel &data, MessageParcel &reply);
     int32_t OnGetManualNetworkScanState(MessageParcel &data, MessageParcel &reply);

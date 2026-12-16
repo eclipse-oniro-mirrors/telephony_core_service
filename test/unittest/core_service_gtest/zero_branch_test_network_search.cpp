@@ -42,6 +42,10 @@
 #include "telephony_ext_wrapper.h"
 #include "network_utils.h"
 #include "mock_sim_manager.h"
+#include "emc_rescue_mode_control.h"
+#include "emc_rescue_mode_observer.h"
+#include "emc_rescue_net_info_callback_stub.h"
+#include "app_mgr_interface.h"
 #include "network_search_test_callback_stub.h"
  
 namespace OHOS {
@@ -60,6 +64,13 @@ const CellInformation::CellType WCDMA = CellInformation::CellType::CELL_TYPE_WCD
 const CellInformation::CellType TDSCDMA = CellInformation::CellType::CELL_TYPE_TDSCDMA;
 const CellInformation::CellType LTE = CellInformation::CellType::CELL_TYPE_LTE;
 const CellInformation::CellType NR = CellInformation::CellType::CELL_TYPE_NR;
+const std::string EMC_RESUCE_PRODUCT_SWITCH = "const.emergencycommunication.enable_rescue";
+const std::string SWTICH_OFF_EXT = "false";
+const std::string SWTICH_ON_EXT = "true";
+const std::string SWTICH_OFF = "0";
+constexpr int EMC_RESCUE_SIGNAL = 1;
+constexpr int CELLULAR_SIGNAL = 2;
+
 const std::string TELEPHONY_EXT_WRAPPER_PATH = "libtelephony_ext_service.z.so";
 } // namespace
  
@@ -78,8 +89,26 @@ void NetworkSearchBranchTest::SetUp() {}
 void NetworkSearchBranchTest::TearDown() {}
  
 void NetworkSearchBranchTest::SetUpTestCase() {}
- 
- 
+
+class EmcRescueNetInfoCallbackTest : public EmcRescueNetInfoCallbackStub {
+public:
+    int32_t OnEmcRescueNetInfoChanged(int32_t status, int32_t networkId, int32_t remoteId) override;
+    int32_t OnEmcRescueSignalLevelChanged(int32_t signalLevel) override;
+};
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueNetInfoChanged(int32_t status, int32_t networkId, int32_t remoteId)
+{
+    TELEPHONY_LOGI("status: %{public}d, networkId: %{public}d, remoteId: %{public}d",
+        status, networkId, remoteId);
+    return TELEPHONY_SUCCESS;
+}
+
+int32_t EmcRescueNetInfoCallbackTest::OnEmcRescueSignalLevelChanged(int32_t signalLevel)
+{
+    TELEPHONY_LOGI("signalLevel: %{public}d", signalLevel);
+    return TELEPHONY_SUCCESS;
+}
+
 static void UpdateOperatorNameParamsTest(
     std::shared_ptr<OperatorName> &operatorName, sptr<NetworkState> &networkState, OperatorNameParams &params)
 {
@@ -997,9 +1026,15 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_007, Function |
     EXPECT_FALSE(networkSearchManager->OnInit());
     networkSearchManager->InitAirplaneMode(slotId);
     networkSearchManager->InitAirplaneMode(-1);
+    networkSearchManager->StartEmcRescueService(0);
+    networkSearchManager->StopEmcRescueService(0);
+    networkSearchManager->ConfigEmcRescueStatusDelay(-1, 0, true);
+    networkSearchManager->GetEmcRescueCalls(-1);
     EXPECT_EQ(networkSearchManager->InitModuleBySlotId(slotId), TELEPHONY_ERROR);
     EXPECT_EQ(networkSearchManager->InitModuleBySlotId(-1), TELEPHONY_ERROR);
     EXPECT_EQ(networkSearchManager->SetRadioState(0, false, 0, networkSearchCallback), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(networkSearchManager->UnRegisterEmcRescueNetInfoCallback(0, 0), TELEPHONY_SUCCESS);
+    EXPECT_EQ(networkSearchManager->IsInEmcRescueMode(), false);
 }
  
 /**
@@ -1636,6 +1671,104 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_006, Function |
  */
 HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_007, Function | MediumTest | Level1)
 {
+    std::shared_ptr<ITelRilManager> telRilManager = nullptr;
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchState = std::make_shared<NetworkSearchState>(networkSearchManager, INVALID_SLOTID);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, INVALID_SLOTID);
+    EXPECT_TRUE(networkSearchManager->OnInit());
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(0, 1);
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    networkSearchHandler->EmcRescueNetListChange(event);
+    networkSearchHandler->EmcRescueCellSignalDetected(event);
+    networkSearchHandler->EmcRescueModeStateUpdate(event);
+    networkSearchHandler->EmcRescueNetGroupUpdate(event);
+    networkSearchHandler->EmcRescueNetStatusUpdate(event);
+    networkSearchHandler->EmcRescueRsrpUpdate(event);
+    networkSearchHandler->ConfigEmcRescueStatusDelay(event);
+    networkSearchHandler->DelayEnableEmcRescueBoot(event);
+    networkSearchHandler->GetEmcRescueCallsResponse(event);
+    networkSearchHandler->OnRilAdapterHostDied(event);
+
+    AppExecFwk::InnerEvent::Pointer eventNull(nullptr, nullptr);
+    networkSearchHandler->EmcRescueNetListChange(eventNull);
+    networkSearchHandler->EmcRescueCellSignalDetected(eventNull);
+    networkSearchHandler->EmcRescueModeStateUpdate(eventNull);
+    networkSearchHandler->EmcRescueNetGroupUpdate(eventNull);
+    networkSearchHandler->EmcRescueNetStatusUpdate(eventNull);
+    networkSearchHandler->EmcRescueRsrpUpdate(eventNull);
+    networkSearchHandler->ConfigEmcRescueStatusDelay(eventNull);
+    networkSearchHandler->DelayEnableEmcRescueBoot(eventNull);
+    networkSearchHandler->GetEmcRescueCallsResponse(eventNull);
+    networkSearchHandler->OnRilAdapterHostDied(eventNull);
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearchHandler_008
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_008, Function | MediumTest | Level1)
+{
+    std::shared_ptr<ITelRilManager> telRilManager = nullptr;
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchState = std::make_shared<NetworkSearchState>(networkSearchManager, INVALID_SLOTID);
+    auto networkSearchHandler =
+        std::make_shared<NetworkSearchHandler>(networkSearchManager, telRilManager, simManager, INVALID_SLOTID);
+    EmcRescueNetwork network;
+    network.networkId = 0;
+    network.rsrp = 0;
+    std::shared_ptr<EmcRescueNetList> netList = std::make_shared<EmcRescueNetList>();
+    netList->num = 1;
+    netList->netInfoList.push_back(network);
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    AppExecFwk::InnerEvent::Pointer event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netList);
+    networkSearchHandler->EmcRescueNetListChange(event);
+    networkSearchHandler->EmcRescueCellSignalDetected(event);
+
+    std::shared_ptr<int32_t> updateState = std::make_shared<int32_t>();
+    *updateState = 1;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, updateState);
+    networkSearchHandler->EmcRescueModeStateUpdate(event);
+
+    std::shared_ptr<EmcRescueNetGroup> netGroup = std::make_shared<EmcRescueNetGroup>();
+    netGroup->remoteId = 0;
+    netGroup->localId = 0;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netGroup);
+    networkSearchHandler->EmcRescueNetGroupUpdate(event);
+
+    std::shared_ptr<EmcRescueNetStatus> netStatus = std::make_shared<EmcRescueNetStatus>();
+    netStatus->status = 1;
+    netStatus->networkId = 0;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, netStatus);
+    networkSearchHandler->EmcRescueNetStatusUpdate(event);
+
+    std::shared_ptr<int32_t> rsrp = std::make_shared<int32_t>();
+    *rsrp = 1;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, rsrp);
+    networkSearchHandler->EmcRescueRsrpUpdate(event);
+
+    std::shared_ptr<CallInfoList> callList = std::make_shared<CallInfoList>();
+    callList->callSize = 1;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, callList);
+    networkSearchHandler->GetEmcRescueCallsResponse(event);
+    EXPECT_NE(callList->callSize, 0);
+
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, true);
+    networkSearchHandler->ConfigEmcRescueStatusDelay(event);
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIM_STATE_CHANGE, false);
+    networkSearchHandler->ConfigEmcRescueStatusDelay(event);
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearchHandler_009
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchHandler_009, Function | MediumTest | Level1)
+{
     std::shared_ptr<ITelRilManager> telRilManager = std::make_shared<TelRilManager>();
     std::shared_ptr<SimManager> simManager = std::make_shared<SimManager>(telRilManager);
     auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
@@ -1932,6 +2065,203 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkStateReport, Function | Mediu
     networkSearchHandler->UpdateNetworkState();
     networkSearchHandler->RadioOnState(false);
     EXPECT_EQ(networkSearchManagerTmp->GetSerialNum(networkSearchHandler->slotId_), 2);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_001, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    emcRescueControl->isInEmcRescueMode_ = false;
+    emcRescueControl->isEnableSearchNet_ = false;
+    emcRescueControl->HandleEmcRescueStatusChanged(0);
+
+    emcRescueControl->isInEmcRescueMode_ = true;
+    emcRescueControl->HandleEmcRescueStatusChanged(0);
+    emcRescueControl->HandleEmcRescueStatusChanged(1);
+
+    emcRescueControl->isInEmcRescueMode_ = false;
+    emcRescueControl->HandleEmcRescueStatusChanged(0);
+
+    emcRescueControl->networkSearchManager_ = std::weak_ptr<NetworkSearchManager>();
+    emcRescueControl->ConfigEmcRescueStatusDelay(true);
+
+    emcRescueControl->HandleEmcRescueModeChanged(0);
+    emcRescueControl->HandleEmcRescueModeChanged(1);
+
+    emcRescueControl->HandleAirplaneModeChange(-1, true);
+    emcRescueControl->HandleAirplaneModeChange(0, true);
+
+    emcRescueControl->EnableEmcRescueMode(0);
+    emcRescueControl->EnableEmcRescueNetworkSearch(0);
+    emcRescueControl->isInEmcRescueMode_ = true;
+    EXPECT_EQ(emcRescueControl->IsInEmcRescueMode(), true);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_002, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    emcRescueControl->StartEmcRescueService(0);
+    emcRescueControl->StopEmcRescueService(0);
+    emcRescueControl->ConfigRescueSignalQualityReport(0, 0);
+    emcRescueControl->DisableSimAccountStatus();
+
+    std::shared_ptr<Telephony::ITelRilManager> telRilmanager = std::make_shared<TelRilManager>();
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(nullptr, nullptr);
+    emcRescueControl->InitEventSender(telRilmanager, networkSearchManager);
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    emcRescueControl->EnableEmcRescueMode(0);
+    emcRescueControl->EnableEmcRescueNetworkSearch(0);
+
+    emcRescueControl->isEnableEmcRescue_ = false;
+    emcRescueControl->isEnableSearchNet_ = true;
+    emcRescueControl->StartEmcRescueService(0);
+
+    emcRescueControl->isInEmcRescueMode_ = false;
+    emcRescueControl->StopEmcRescueService(0);
+
+    emcRescueControl->isInEmcRescueMode_ = true;
+    emcRescueControl->StopEmcRescueService(0);
+    emcRescueControl->ConfigRescueSignalQualityReport(0, 0);
+    emcRescueControl->isInEmcRescueMode_ = true;
+    EXPECT_EQ(emcRescueControl->IsInEmcRescueMode(), true);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_003, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    emcRescueControl->priSlotId_ = -1;
+    emcRescueControl->RecoverSimAccountStatus();
+
+    emcRescueControl->priSlotId_ = 0;
+    emcRescueControl->isOriSimActive_.push_back(true);
+    emcRescueControl->isOriSimActive_.push_back(false);
+    emcRescueControl->isOriSimActive_[0] = true;
+    emcRescueControl->RecoverSimAccountStatus();
+
+    emcRescueControl->priSlotId_ = 0;
+    emcRescueControl->isOriSimActive_.push_back(false);
+    emcRescueControl->isOriSimActive_[0] = false;
+    emcRescueControl->RecoverSimAccountStatus();
+
+    emcRescueControl->HandleEmcRescueNetStatusUpdate(0, 0);
+    emcRescueControl->HandleEmcRescueNetStatusUpdate(1, 0);
+    emcRescueControl->HandleEmcRescueNetGroupUpdate(0, 0);
+    emcRescueControl->HandleEmcRescueRsrpUpdate(-500);
+    emcRescueControl->signalLevel_ = 3;
+    emcRescueControl->HandleEmcRescueRsrpUpdate(-500);
+    emcRescueControl->isInEmcRescueMode_ = true;
+    EXPECT_EQ(emcRescueControl->IsInEmcRescueMode(), true);
+
+    emcRescueControl->signalStatus_ = 0;
+    EXPECT_EQ(emcRescueControl->GetSignalLevel(0), 0);
+
+    emcRescueControl->signalStatus_ = 1;
+    EXPECT_EQ(emcRescueControl->GetSignalLevel(100), 3);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_004, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    sptr<EmcRescueNetInfoCallback> netCallback = new EmcRescueNetInfoCallbackTest;
+    DelayedSingleton<EmcRescueModeObserver>::GetInstance()->emcRescueStatusObserver_ = nullptr;
+    emcRescueControl->RegisterEmcRescueNetInfoCallback(0, 0, netCallback);
+    emcRescueControl->RegisterEmcRescueNetInfoCallback(0, 0, netCallback);
+    emcRescueControl->RegisterEmcRescueNetInfoCallback(0, 0, nullptr);
+    emcRescueControl->UnRegisterEmcRescueNetInfoCallback(0, 0);
+    emcRescueControl->UnRegisterEmcRescueNetInfoCallback(0, 0);
+    EmcRescueNetList netList;
+    emcRescueControl->hasNoticedToApp_ = false;
+    emcRescueControl->HandleReportEmcRescueNetList(netList);
+    emcRescueControl->hasNoticedToApp_ = true;
+    emcRescueControl->HandleReportEmcRescueNetList(netList);
+    emcRescueControl->isInEmcRescueMode_ = true;
+    EXPECT_EQ(emcRescueControl->IsInEmcRescueMode(), true);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_005, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    EmcRescueModeControl::EmcRescueNetInfoCallbackRecord recordTypeError;
+    recordTypeError.tokenId = 0;
+    recordTypeError.type = -1;
+    recordTypeError.callback = new EmcRescueNetInfoCallbackTest;
+
+    EmcRescueModeControl::EmcRescueNetInfoCallbackRecord recordCallbackNull;
+    recordCallbackNull.tokenId = 0;
+    recordCallbackNull.type = 1;
+    recordCallbackNull.callback = nullptr;
+
+    EmcRescueModeControl::EmcRescueNetInfoCallbackRecord recordSignal;
+    recordSignal.tokenId = 0;
+    recordSignal.type = 1;
+    recordSignal.callback = new EmcRescueNetInfoCallbackTest;
+
+    EmcRescueModeControl::EmcRescueNetInfoCallbackRecord recordNetInfo;
+    recordNetInfo.tokenId = 0;
+    recordNetInfo.type = 0;
+    recordNetInfo.callback = new EmcRescueNetInfoCallbackTest;
+
+    emcRescueControl->listEmcRescueNetInfoCallbackRecord_.push_back(recordTypeError);
+    emcRescueControl->listEmcRescueNetInfoCallbackRecord_.push_back(recordCallbackNull);
+    emcRescueControl->listEmcRescueNetInfoCallbackRecord_.push_back(recordSignal);
+    emcRescueControl->listEmcRescueNetInfoCallbackRecord_.push_back(recordNetInfo);
+    emcRescueControl->ReportEmcRescueSignalLevel(0);
+    emcRescueControl->ReportEmcRescueNetInfo();
+    emcRescueControl->isInEmcRescueMode_ = true;
+    EXPECT_NE(emcRescueControl->IsInEmcRescueMode(), true);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_006, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = DelayedSingleton<EmcRescueModeControl>::GetInstance();
+    emcRescueControl->lastNoticeTime_ = -1;
+    emcRescueControl->PublishSignalDetectedCommonEvent(EMC_RESCUE_SIGNAL);
+    EXPECT_EQ(emcRescueControl->lastNoticeTime_, -1);
+
+    emcRescueControl->PublishSignalDetectedCommonEvent(CELLULAR_SIGNAL);
+    EXPECT_NE(emcRescueControl->lastNoticeTime_, -1);
+
+    emcRescueControl->lastNoticeTime_ = emcRescueControl->GetCurrentTimeSeconds();
+    emcRescueControl->PublishSignalDetectedCommonEvent(CELLULAR_SIGNAL);
+    EXPECT_NE(emcRescueControl->lastNoticeTime_, -1);
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueControl_007, Function | MediumTest | Level1)
+{
+    auto emcRescueControl = std::make_shared<EmcRescueModeControl>();
+    std::string pkg = "test";
+    emcRescueControl->callingPkg_ = "";
+    emcRescueControl->HandleEmcRescueAppTerminated(pkg);
+    EXPECT_NE(emcRescueControl->callingPkg_.length(), pkg.length());
+
+    emcRescueControl->callingPkg_ = pkg;
+
+    std::weak_ptr<NetworkSearchManager> networkSearchManager;
+    emcRescueControl->networkSearchManager_ = networkSearchManager;
+    emcRescueControl->HandleEmcRescueAppTerminated(pkg);
+
+    auto manager = std::make_shared<NetworkSearchManager>(nullptr, nullptr);
+    std::weak_ptr<NetworkSearchManager> validManager(manager);
+    emcRescueControl->networkSearchManager_ = validManager;
+    emcRescueControl->HandleEmcRescueAppTerminated(pkg);
+    EXPECT_EQ(emcRescueControl->callingPkg_.length(), pkg.length());
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_001, Function | MediumTest | Level1)
+{
+    auto emcRescueObserver = std::make_shared<EmcRescueModeObserver>();
+    emcRescueObserver->emcRescueStatusObserver_ = nullptr;
+    OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_OFF_EXT);
+    emcRescueObserver->RegisterObserver();
+    EXPECT_NE(emcRescueObserver->emcRescueStatusObserver_, nullptr);
+    std::string searchSwitch;
+    emcRescueObserver->QuerySearchSwitch(searchSwitch);
+    emcRescueObserver->appAwareObserver_ = nullptr;
+    emcRescueObserver->UnRegisterAppStateChangeCallback();
+    emcRescueObserver->RegisterAppStateChangeCallback();
+    emcRescueObserver->UnRegisterAppStateChangeCallback();
+    OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_ON_EXT);
 }
 
 HWTEST_F(NetworkSearchBranchTest, Telephony_UpdateDeviceState, Function | MediumTest | Level1)

@@ -31,6 +31,7 @@
 #include "ims_core_service_callback_stub.h"
 #include "ims_core_service_proxy.h"
 #include "ims_reg_info_callback_proxy.h"
+#include "emc_rescue_net_info_callback_proxy.h"
 #include "isim_file_controller.h"
 #include "multi_sim_controller.h"
 #include "multi_sim_monitor.h"
@@ -67,6 +68,7 @@
 #include "sim_file_parse.h"
 #include "network_utils.h"
 #include "mock_sim_manager.h"
+#include "emc_rescue_mode_observer.h"
 #include "mock_multi_sim_controller.h"
 #include "network_search_test_callback_stub.h"
 #include "multi_sim_helper.h"
@@ -143,6 +145,29 @@ HWTEST_F(BranchTest, Telephony_ImsRegInfoCallbackProxy_001, Function | MediumTes
     EXPECT_NE(imsRegInfoCallbackProxy, nullptr);
     ImsRegInfo info;
     imsRegInfoCallbackProxy->OnImsRegInfoChanged(0, ImsServiceType::TYPE_VOICE, info);
+}
+
+/**
+ * @tc.number   Telephony_EmcRescueNetInfoCallbackProxy_001
+ * @tc.name     test error branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(BranchTest, Telephony_EmcRescueNetInfoCallbackProxy_001, Function | MediumTest | Level1)
+{
+    sptr<ISystemAbilityManager> systemAbilityMgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    if (systemAbilityMgr == nullptr) {
+        TELEPHONY_LOGE("Telephony_EmcRescueNetInfoCallbackProxy systemAbilityMgr is nullptr");
+    }
+    ASSERT_NE(systemAbilityMgr, nullptr);
+    sptr<IRemoteObject> remote = systemAbilityMgr->CheckSystemAbility(TELEPHONY_CORE_SERVICE_SYS_ABILITY_ID);
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("Telephony_EmcRescueNetInfoCallbackProxy remote is nullptr");
+    }
+    ASSERT_NE(remote, nullptr);
+    auto emcRescueNetCallbackProxy = std::make_shared<EmcRescueNetInfoCallbackProxy>(remote);
+    EXPECT_NE(emcRescueNetCallbackProxy, nullptr);
+    emcRescueNetCallbackProxy->OnEmcRescueNetInfoChanged(0, 0, 0);
+    emcRescueNetCallbackProxy->OnEmcRescueSignalLevelChanged(0);
 }
 
 /**

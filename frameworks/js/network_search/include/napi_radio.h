@@ -26,6 +26,7 @@
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
 #include "napi_ims_reg_info_callback.h"
+#include "napi_emc_rescue_net_info_callback.h"
 #include "napi_radio_types.h"
 #include "napi_util.h"
 #include "network_information.h"
@@ -52,6 +53,8 @@ const int32_t ARRAY_INDEX_FIRST = 0;
 const int32_t ARRAY_INDEX_SECOND = 1;
 const int32_t ARRAY_INDEX_THIRD = 2;
 const int32_t ARRAY_INDEX_FOURTH = 3;
+constexpr int16_t ONLY_ONE_VALUE = 1;
+constexpr int16_t TWO_VALUE_LIMIT = 2;
 
 enum NativeSelectionMode { NATIVE_NETWORK_SELECTION_AUTOMATIC = 0, NATIVE_NETWORK_SELECTION_MANUAL = 1 };
 
@@ -312,6 +315,33 @@ struct GetBasebandVersionContext : BaseContext {
 struct IsManualScanningContext : CallbackContext {
     int32_t slotId = DEFAULT_SIM_SLOT_ID;
     bool isManualScanning = false;
+};
+
+enum EmcRescueNetInfoType { NET_INFO_DETAIL = 0, NET_RSRP = 1 };
+
+struct EmcRescueAsyncContext : BaseContext {
+    int64_t ueId = 0;
+    int32_t result = -1;
+};
+
+struct EmcRescueNetCallback {
+    napi_env env = nullptr;
+    napi_ref thisVar = nullptr;
+    napi_ref callbackRef = nullptr;
+    int32_t type = 0;
+    sptr<EmcRescueNetInfoCallback> emcRescueCallback = nullptr;
+};
+
+struct EmcRescueNetInfoWorker {
+    int32_t status = 0;
+    int32_t networkId = 0;
+    int32_t remoteId = 0;
+    EmcRescueNetCallback callback;
+};
+
+struct EmcRescueSignalLevelWorker {
+    int32_t signalLevel = 0;
+    EmcRescueNetCallback callback;
 };
 } // namespace Telephony
 } // namespace OHOS

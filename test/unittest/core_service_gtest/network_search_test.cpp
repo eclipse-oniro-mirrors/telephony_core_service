@@ -2070,6 +2070,59 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegImsRegInfoCallback_0100, 
 }
 
 /**
+ * @tc.number   Telephony_NetworkSearch_RegEmcResNetInfoCallback_0100
+ * @tc.name     Register emc rescue net info callback, but callback is nullptr
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_RegEmcResNetInfoCallback_0100, Function | MediumTest | Level2)
+{
+    AccessToken token;
+    if (NetworkSearchTest::telephonyService_ == nullptr) {
+        telephonyService_ = GetProxy();
+        TELEPHONY_LOGE("TelephonyTestService Remote service is null");
+    } else {
+        int ret = NetworkSearchTest::telephonyService_->RegisterEmcRescueNetInfoCallback(SLOT_ID, nullptr);
+        EXPECT_EQ(TELEPHONY_ERR_ARGUMENT_NULL, ret);
+    }
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearch_StartEmcRescueService_0100
+ * @tc.name     StartEmcRescueService
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_StartEmcRescueService_0100, Function | MediumTest | Level2)
+{
+    AccessToken token;
+    if (NetworkSearchTest::telephonyService_ == nullptr) {
+        telephonyService_ = GetProxy();
+        TELEPHONY_LOGE("TelephonyTestService Remote service is null");
+    } else {
+        int64_t ueId = 0;
+        int ret = CoreServiceClient::GetInstance().StartEmcRescueService(ueId);
+        EXPECT_NE(TELEPHONY_SUCCESS, ret);
+    }
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearch_StopEmcRescueService_0100
+ * @tc.name     StopEmcRescueService
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_StopEmcRescueService_0100, Function | MediumTest | Level2)
+{
+    AccessToken token;
+    if (NetworkSearchTest::telephonyService_ == nullptr) {
+        telephonyService_ = GetProxy();
+        TELEPHONY_LOGE("TelephonyTestService Remote service is null");
+    } else {
+        int64_t ueId = 0;
+        int ret = CoreServiceClient::GetInstance().StopEmcRescueService(ueId);
+        EXPECT_NE(TELEPHONY_SUCCESS, ret);
+    }
+}
+
+/**
  * @tc.number   Telephony_NetworkSearch_RegImsRegInfoCallback_0200
  * @tc.name     Register ims registation info callback, but slot id is invalid
  * @tc.desc     Function test
@@ -2404,6 +2457,42 @@ HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegImsRegInfoCallback_0900
     } else {
         ret = NetworkSearchTest::telephonyService_->UnregisterImsRegInfoCallback(SLOT_ID, ImsServiceType::TYPE_VIDEO);
         EXPECT_EQ(TELEPHONY_SUCCESS, ret);
+    }
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0100
+ * @tc.name     Unregister emc rescue net info callback
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0100, Function | MediumTest | Level2)
+{
+    AccessToken token;
+    if (NetworkSearchTest::telephonyService_ == nullptr) {
+        telephonyService_ = GetProxy();
+        TELEPHONY_LOGE("TelephonyTestService Remote service is null");
+    }
+    ASSERT_NE(NetworkSearchTest::telephonyService_, nullptr);
+    int32_t type = 0;
+    int ret = CoreServiceClient::GetInstance().UnRegisterEmcRescueNetInfoCallback(type);
+    EXPECT_NE(TELEPHONY_SUCCESS, ret);
+}
+
+/**
+ * @tc.number   Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0200
+ * @tc.name     Unregister emc rescue net info callback, but the callback it not registed
+ * @tc.desc     Function test
+ */
+HWTEST_F(NetworkSearchTest, Telephony_NetworkSearch_UnRegEmcResNetInfoCallback_0200, Function | MediumTest | Level2)
+{
+    AccessToken token;
+    if (NetworkSearchTest::telephonyService_ == nullptr) {
+        telephonyService_ = GetProxy();
+        TELEPHONY_LOGE("TelephonyTestService Remote service is null");
+    } else {
+        int32_t type = 0;
+        int ret = NetworkSearchTest::telephonyService_->UnRegisterEmcRescueNetInfoCallback(type);
+        EXPECT_NE(TELEPHONY_SUCCESS, ret);
     }
 }
 

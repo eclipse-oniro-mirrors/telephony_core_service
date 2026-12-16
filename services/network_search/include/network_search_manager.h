@@ -215,6 +215,9 @@ public:
         const sptr<ImsRegInfoCallback> &callback) override;
     int32_t UnregisterImsRegInfoCallback(
         int32_t slotId, ImsServiceType imsSrvType, const int32_t tokenId) override;
+    int32_t RegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type,
+        const sptr<EmcRescueNetInfoCallback> &callback) override;
+    int32_t UnRegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type) override;
     int32_t GetNetworkCapability(
         int32_t slotId, int32_t networkCapabilityType, int32_t &networkCapabilityState) override;
     int32_t SetNetworkCapability(
@@ -283,6 +286,11 @@ public:
     int32_t StartGetRilSignalIntensity(int32_t slotId) override;
     int32_t UpdateOperatorName(int32_t slotId) override;
     void UpdateDeviceId(int32_t slotId);
+    int32_t StartEmcRescueService(int64_t ueId) override;
+    int32_t StopEmcRescueService(int64_t ueId) override;
+    bool IsInEmcRescueMode() override;
+    int32_t ConfigEmcRescueStatusDelay(int32_t slotId, int32_t delayTime, bool isEnable);
+    int32_t GetEmcRescueCalls(int32_t slotId);
     void UpdateDeviceState(int32_t slotId, bool isEnterStrMode, bool isNeedUpdateNetworkState) override;
     int32_t GetManualNetworkScanState(int32_t slotId, NSCALLBACK &callback) override;
     int32_t StartManualNetworkScanCallback(int32_t slotId, const sptr<INetworkSearchCallback> &callback) override;

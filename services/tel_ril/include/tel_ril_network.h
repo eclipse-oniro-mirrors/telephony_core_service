@@ -50,6 +50,10 @@ public:
     int32_t GetNrOptionMode(const AppExecFwk::InnerEvent::Pointer &response);
     int32_t GetRrcConnectionState(const AppExecFwk::InnerEvent::Pointer &response);
     int32_t GetNrSsbId(const AppExecFwk::InnerEvent::Pointer &response);
+    int32_t EnableEmcRescue(int32_t state, const AppExecFwk::InnerEvent::Pointer &result);
+    int32_t EnableEmcRescueNetworkSearch(int32_t state, const AppExecFwk::InnerEvent::Pointer &result);
+    int32_t StartEmcRescueService(int64_t ueId, int32_t state, const AppExecFwk::InnerEvent::Pointer &result);
+    int32_t ConfigEmcRescueRsrpReport(int32_t enable, int32_t chgThresh, const AppExecFwk::InnerEvent::Pointer &result);
 
     // ril unsol
     int32_t SignalStrengthUpdated(const HDI::Ril::V1_1::Rssi &rssi);
@@ -62,6 +66,13 @@ public:
     int32_t NetworkCurrentCellUpdated_1_1(const HDI::Ril::V1_1::CellListCurrentInfo_1_1 &cellListCurrentInformation);
     int32_t NetworkCurrentCellUpdated_1_2(const HDI::Ril::V1_2::CellListCurrentInfo_1_2 &cellListCurrentInformation);
     int32_t ResidentNetworkUpdated(const std::string &plmn);
+
+    int32_t EmcRescueNetListNotify(const HDI::Ril::V1_5::EmcRescueNetList &emcRescueNetList);
+    int32_t EmcRescueRsrpNotify(int32_t rsrp);
+    int32_t EmcRescueStateNotify(int32_t state);
+    int32_t EmcRescueNetStatusNotify(const HDI::Ril::V1_5::EmcRescueNetStatus &emcRescueNetStatus);
+    int32_t EmcRescueNetGroupNotify(const HDI::Ril::V1_5::EmcRescueNetGroup emcRescueNetGroup);
+    int32_t EmcRescueCellularDetectedNotify();
 
     int32_t GetSignalStrengthResponse(
         const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo, const HDI::Ril::V1_1::Rssi &rssi);
@@ -101,6 +112,10 @@ public:
     int32_t GetRrcConnectionStateUpdated(int32_t state);
     int32_t GetNrSsbIdResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo,
         const HDI::Ril::V1_2::NrCellSsbIds &nrCellSsbIds);
+    int32_t EnableEmcRescueResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
+    int32_t EnableEmcRescueNetworkSearchResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
+    int32_t StartEmcRescueServiceResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
+    int32_t ConfigEmcRescueRsrpReportResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
 
 private:
     void BuildSignalStrength(std::shared_ptr<Rssi> signalStrength, const HDI::Ril::V1_1::Rssi &rssi);

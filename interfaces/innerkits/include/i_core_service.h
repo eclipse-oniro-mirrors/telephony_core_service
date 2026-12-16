@@ -37,6 +37,7 @@
 #include "signal_information.h"
 #include "sim_state_type.h"
 #include "i_raw_parcel_callback.h"
+#include "emc_rescue_net_info_callback.h"
 #include "i_hidden_camera_detection_callback.h"
 
 namespace OHOS {
@@ -170,6 +171,10 @@ public:
         int32_t fileId, const std::string &data, const std::string &path, SimAuthenticationResponse &response) = 0;
     virtual int32_t GetAllSimAccountInfoList(std::vector<IccAccountInfo> &iccAccountInfoList) = 0;
     virtual int32_t GetSimLabel(int32_t slotId, SimLabel &simLabel, const sptr<IRawParcelCallback> &callback) = 0;
+    virtual int32_t StartEmcRescueService(int64_t ueId) = 0;
+    virtual int32_t StopEmcRescueService(int64_t ueId) = 0;
+    virtual int32_t RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback) = 0;
+    virtual int32_t UnRegisterEmcRescueNetInfoCallback(int32_t type) = 0;
     virtual int32_t SendApduData(int32_t slotId, const std::u16string &aid,
         const EsimApduData &apduData, ResponseEsimResult &responseResult) = 0;
     virtual int32_t GetRealSimCount() = 0;

@@ -281,6 +281,15 @@ public:
     virtual int32_t GetNrSsbId(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &response) = 0;
     virtual int32_t GetPrimarySlot(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &response) = 0;
     virtual int32_t SetPrimarySlot(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t EnableEmcRescue(int32_t slotId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t EnableEmcRescueNetworkSearch(int32_t slotId, int32_t state,
+        const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t StartEmcRescueService(
+        int32_t slotId, int64_t ueId, int32_t state, const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t ConfigEmcRescueRsrpReport(
+        int32_t slotId, int32_t enable, int32_t chgThresh, const AppExecFwk::InnerEvent::Pointer &response) = 0;
+    virtual int32_t SendEmcRescueMessage(
+        int32_t slotId, int32_t remoteId, std::string &message, const AppExecFwk::InnerEvent::Pointer &response) = 0;
     virtual int32_t GetCurrentSerialId() = 0;
 };
 } // namespace Telephony

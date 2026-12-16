@@ -1016,6 +1016,37 @@ HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_0022, Function 
     int32_t res = mInner.SetNrOptionMode(0, NrMode::NR_MODE_NSA_ONLY);
     EXPECT_EQ(res, TELEPHONY_ERR_LOCAL_PTR_NULL);
 }
+
+HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_0024, Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    std::string tempStatus = std::to_string(0);
+    SetParameter("telephony.emc_rescue.state", tempStatus.c_str());
+    mInner.OnInit(nullptr, nullptr, nullptr);
+    int32_t res = mInner.IsInEmcRescueMode();
+    EXPECT_EQ(res, false);
+}
+
+HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_0025, Function | MediumTest | Level1)
+{
+    int32_t eventId = 0;
+    int32_t remoteId = 0;
+    std::string message = "test";
+    std::shared_ptr<AppExecFwk::EventHandler> handler;
+    CoreManagerInner mInner;
+    mInner.OnInit(nullptr, nullptr, nullptr);
+    int32_t res = mInner.SendEmcRescueMessage(eventId, remoteId, message, handler);
+    EXPECT_EQ(res, TELEPHONY_ERR_LOCAL_PTR_NULL);
+
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    networkSearchManager->OnInit();
+    mInner.OnInit(networkSearchManager, simManager, telRilManager);
+    res = mInner.SendEmcRescueMessage(eventId, remoteId, message, handler);
+    EXPECT_EQ(res, TELEPHONY_ERR_SUCCESS);
+}
+
 HWTEST_F(CoreServiceNativeBranchTest, CoreManagerInner_SwapM0M2SimCards_001, Function | MediumTest | Level1)
 {
     CoreManagerInner mInner;

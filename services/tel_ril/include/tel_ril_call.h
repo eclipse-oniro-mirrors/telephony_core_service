@@ -121,6 +121,7 @@ public:
     int32_t CloseUnFinishedUssdResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
     int32_t SetVoNRSwitch(int32_t state, const AppExecFwk::InnerEvent::Pointer &result);
     int32_t SetVoNRSwitchResponse(const HDI::Ril::V1_1::RilRadioResponseInfo &responseInfo);
+    int32_t EmcRescueCallEndNotify(const HDI::Ril::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo);
 
 private:
     void BuildEmergencyInfoList(std::shared_ptr<EmergencyInfoList> emergencyCallList,

@@ -29,6 +29,7 @@
 #include "nr_ssb_information.h"
 #include "signal_information.h"
 #include "tel_ril_types.h"
+#include "emc_rescue_net_info_callback.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -218,6 +219,12 @@ public:
     virtual int32_t StartGetRilSignalIntensity(int32_t slotId) = 0;
     virtual int32_t ProcessSignalIntensity(int32_t slotId, const struct Rssi &signalIntensity) = 0;
     virtual int32_t UpdateOperatorName(int32_t slotId) = 0;
+    virtual int32_t StartEmcRescueService(int64_t ueId) = 0;
+    virtual int32_t StopEmcRescueService(int64_t ueId) = 0;
+    virtual bool IsInEmcRescueMode() = 0;
+    virtual int32_t RegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type,
+        const sptr<EmcRescueNetInfoCallback> &callback) = 0;
+    virtual int32_t UnRegisterEmcRescueNetInfoCallback(const int32_t tokenId, int32_t type) = 0;
     virtual void UpdateDeviceState(int32_t slotId, bool isEnterStrMode, bool isNeedUpdateNetworkState) = 0;
     virtual int32_t GetManualNetworkScanState(int32_t slotId, NSCALLBACK &callback) = 0;
     virtual int32_t StopManualNetworkScanCallback(int32_t slotId) = 0;

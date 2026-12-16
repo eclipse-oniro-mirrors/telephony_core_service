@@ -1624,6 +1624,27 @@ int32_t CoreServiceClient::UnregisterImsRegInfoCallback(int32_t slotId, ImsServi
     return proxy->UnregisterImsRegInfoCallback(slotId, imsSrvType);
 }
 
+int32_t CoreServiceClient::RegisterEmcRescueNetInfoCallback(int32_t type,
+    const sptr<EmcRescueNetInfoCallback> &callback)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("proxy is null!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return proxy->RegisterEmcRescueNetInfoCallback(type, callback);
+}
+
+int32_t CoreServiceClient::UnRegisterEmcRescueNetInfoCallback(int32_t type)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("proxy is null!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return proxy->UnRegisterEmcRescueNetInfoCallback(type);
+}
+
 int32_t CoreServiceClient::GetBasebandVersion(int32_t slotId, std::string &version)
 {
     auto proxy = GetProxy();
@@ -1752,6 +1773,26 @@ int32_t CoreServiceClient::GetSimLabel(int32_t slotId, SimLabel &simLabel, int64
         simLabel = *simLabelTp;
     }
     return *result;
+}
+
+int32_t CoreServiceClient::StartEmcRescueService(int64_t ueId)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("StartEmcRescueService proxy is null!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return proxy->StartEmcRescueService(ueId);
+}
+
+int32_t CoreServiceClient::StopEmcRescueService(int64_t ueId)
+{
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        TELEPHONY_LOGE("StopEmcRescueService proxy is null!");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+    return proxy->StopEmcRescueService(ueId);
 }
 
 int32_t CoreServiceClient::SendApduData(

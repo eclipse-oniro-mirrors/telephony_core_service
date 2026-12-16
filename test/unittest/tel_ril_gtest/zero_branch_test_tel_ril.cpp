@@ -102,6 +102,37 @@ HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Callback_001, Function | MediumTest
 }
 
 /**
+ * @tc.number   Telephony_tel_ril_Callback_002
+ * @tc.name     test emc rescue case
+ * @tc.desc     Function test
+ */
+HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Callback_002, Function | MediumTest | Level1)
+{
+    TELEPHONY_LOGI("Telephony_tel_ril_Callback_002 entry");
+    std::shared_ptr<TelRilManager> telRilManager = nullptr;
+    auto telRilCallback = std::make_shared<TelRilCallback>(telRilManager);
+    HDI::Ril::V1_1::RilRadioResponseInfo responseInfo;
+    HDI::Ril::V1_5::EmcRescueNetList emcRescueNetList;
+    EXPECT_NE(telRilCallback->EmcRescueNetListNotify(responseInfo, emcRescueNetList),
+        TELEPHONY_ERR_SUCCESS);
+    EXPECT_NE(telRilCallback->EmcRescueRsrpNotify(responseInfo, 0),
+        TELEPHONY_ERR_SUCCESS);
+    HDI::Ril::V1_5::EmcRescueNetStatus emcRescueNetStatus;
+    EXPECT_NE(telRilCallback->EmcRescueNetStatusNotify(responseInfo, emcRescueNetStatus),
+        TELEPHONY_ERR_SUCCESS);
+    HDI::Ril::V1_5::EmcRescueNetGroup emcRescueNetGroup;
+    EXPECT_NE(telRilCallback->EmcRescueNetGroupNotify(responseInfo, emcRescueNetGroup),
+        TELEPHONY_ERR_SUCCESS);
+    EXPECT_NE(telRilCallback->EmcRescueCellularDetectedNotify(responseInfo), TELEPHONY_ERR_SUCCESS);
+    HDI::Ril::V1_5::EmcRescueMessage emcRescueMessage;
+    EXPECT_NE(telRilCallback->NewEmcRescueMessageNotify(responseInfo, emcRescueMessage),
+        TELEPHONY_ERR_SUCCESS);
+    HDI::Ril::V1_5::EmcRescueCallEndInfo emcRescueCallEndInfo;
+    EXPECT_EQ(telRilCallback->EmcRescueCallEndNotify(responseInfo, emcRescueCallEndInfo),
+        TELEPHONY_ERR_SUCCESS);
+}
+
+/**
  * @tc.number   Telephony_tel_ril_Base_001
  * @tc.name     test error branch
  * @tc.desc     Function test
@@ -194,6 +225,38 @@ HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Network_001, Function | MediumTest 
 }
 
 /**
+ * @tc.number   Telephony_tel_ril_Network_002
+ * @tc.name     test emc rescue branch
+ * @tc.desc     Function test
+ */
+HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Network_002, Function | MediumTest | Level1)
+{
+    TELEPHONY_LOGI("Telephony_tel_ril_Network_002 entry");
+    auto rilInterface = HDI::Ril::V1_5::IRil::Get();
+    std::shared_ptr<ObserverHandler> observerHandler = std::make_shared<ObserverHandler>();
+    auto telRilNetwork = std::make_shared<TelRilNetwork>(SLOT_ID, rilInterface, observerHandler, nullptr);
+    HDI::Ril::V1_5::EmcRescueNetList emcRescueNetList;
+    HDI::Ril::V1_5::EmcRescueNetInfo netInfo;
+    netInfo.rsrp = 0;
+    netInfo.networkId = 0;
+    emcRescueNetList.netInfoList.push_back(netInfo);
+    telRilNetwork->EmcRescueNetListNotify(emcRescueNetList);
+    telRilNetwork->EmcRescueRsrpNotify(0);
+
+    HDI::Ril::V1_5::EmcRescueNetStatus emcRescueNetStatus;
+    emcRescueNetStatus.status = 0;
+    emcRescueNetStatus.networkId = 0;
+    telRilNetwork->EmcRescueNetStatusNotify(emcRescueNetStatus);
+
+    HDI::Ril::V1_5::EmcRescueNetGroup emcRescueNetGroup;
+    emcRescueNetGroup.remoteId = 0;
+    emcRescueNetGroup.localId = 0;
+    telRilNetwork->EmcRescueNetGroupNotify(emcRescueNetGroup);
+    telRilNetwork->EmcRescueCellularDetectedNotify();
+    EXPECT_TRUE(telRilNetwork != nullptr);
+}
+
+/**
  * @tc.number   Telephony_tel_ril_Sms_001
  * @tc.name     test error branch
  * @tc.desc     Function test
@@ -225,6 +288,10 @@ HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Sms_001, Function | MediumTest | Le
     telRilSms->SmsStatusReportNotify(iSmsMessageInfo);
     HDI::Ril::V1_1::CBConfigReportInfo iCellBroadConfigReportInfo;
     telRilSms->CBConfigNotify(iCellBroadConfigReportInfo);
+    HDI::Ril::V1_5::EmcRescueMessage emcRescueMessage;
+    emcRescueMessage.remoteId = 0;
+    emcRescueMessage.message = "test";
+    telRilSms->NewEmcRescueMessageNotify(emcRescueMessage);
     EXPECT_FALSE(telRilSms == nullptr);
 }
 
@@ -369,6 +436,11 @@ HWTEST_F(TelRilBranchTest, Telephony_tel_ril_Call_001, Function | MediumTest | L
     responseInfo.serial = 2;
     EXPECT_NE(telRilCall->CreateTelRilRequest(event), nullptr);
     ASSERT_TRUE(telRilCall->SendDtmfResponse(responseInfo));
+
+    HDI::Ril::V1_5::EmcRescueCallEndInfo emcRescueCallEndInfo;
+    emcRescueCallEndInfo.callId = 0;
+    emcRescueCallEndInfo.cause = 1;
+    telRilCall->EmcRescueCallEndNotify(emcRescueCallEndInfo);
 }
 
 /**

@@ -341,6 +341,15 @@ int32_t TelRilCall::SetVoNRSwitchResponse(const HDI::Ril::V1_1::RilRadioResponse
     return Response(TELEPHONY_LOG_FUNC_NAME, responseInfo);
 }
 
+int32_t TelRilCall::EmcRescueCallEndNotify(const HDI::Ril::V1_5::EmcRescueCallEndInfo &emcRescueCallEndInfo)
+{
+    int32_t cause = static_cast<int32_t>(emcRescueCallEndInfo.cause);
+    if (cause != 0) {
+        CoreServiceHiSysEvent::WriteEmcRescueFaultEvent(EmcRescueErrorCode::EMC_RESCUE_CALL_END_FAILED_ERROR, cause);
+    }
+    return TELEPHONY_ERR_SUCCESS;
+}
+
 int32_t TelRilCall::GetCallList(const AppExecFwk::InnerEvent::Pointer &result)
 {
     return Request(TELEPHONY_LOG_FUNC_NAME, result, &HDI::Ril::V1_1::IRil::GetCallList);

@@ -172,6 +172,10 @@ public:
         const std::shared_ptr<AppExecFwk::EventHandler> &handler);
     int32_t SendCdmaSms(int32_t slotId, int32_t eventId, std::string pdu, int64_t refId,
         const std::shared_ptr<AppExecFwk::EventHandler> &handler);
+    int32_t SendEmcRescueMessage(int32_t eventId, int32_t remoteId, std::string &simMessage,
+        const std::shared_ptr<AppExecFwk::EventHandler> &handler);
+    bool IsInEmcRescueMode();
+    int32_t GetEmcRescueSlot();
     int32_t AddSimMessage(int32_t slotId, int32_t eventId, const SimMessageParam &simMessage,
         const std::shared_ptr<AppExecFwk::EventHandler> &handler);
     int32_t GetSmscAddr(

@@ -308,6 +308,28 @@ HWTEST_F(TelRilTest, Telephony_TelRil_UpdateRilCmCdmaSmsTest_0201, Function | Me
 {
     ASSERT_TRUE(ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_UPDATE_CDMA_SMS), SLOT_ID_1, GetHandler()));
 }
+
+/**
+ * @tc.number Telephony_TelRil_SendEmcRescueMessageTest_0101 to do ...
+ * @tc.name Update CDMA SMS of the card 1
+ * @tc.desc Function test
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_SendEmcRescueMessageTest_0101, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_0, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_SendEmcRescueMessageTest_0201 to do ...
+ * @tc.name Update CDMA SMS of the card 2
+ * @tc.desc Function test
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_SendEmcRescueMessageTest_0201, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_SEND_EMC_RESCUE_MESSAGE), SLOT_ID_1, GetHandler()));
+}
 #endif // TEL_TEST_UNSUPPORT
 } // namespace Telephony
 } // namespace OHOS

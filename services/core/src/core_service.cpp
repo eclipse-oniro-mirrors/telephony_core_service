@@ -228,10 +228,9 @@ int32_t CoreService::GetCsRadioTech(int32_t slotId, int32_t &csRadioTech)
     return networkSearchManager_->GetCsRadioTech(slotId, csRadioTech);
 }
 
-int32_t CoreService::SetNetworkSelectionMode(int32_t slotId, int32_t selectMode,
-    const sptr<NetworkInformation> &networkInformation, bool resumeSelection,
-    const sptr<INetworkSearchCallback> &callback)
+int32_t CoreService::CheckSystemAppAndSetTelStatePermission()
 {
+    int32_t ret = TELEPHONY_ERR_SUCCESS;
     if (!TelephonyPermission::CheckCallerIsSystemApp()) {
         TELEPHONY_LOGE("Non-system applications use system APIs!");
         return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
@@ -239,6 +238,17 @@ int32_t CoreService::SetNetworkSelectionMode(int32_t slotId, int32_t selectMode,
     if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
         TELEPHONY_LOGE("permission denied!");
         return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    return ret;
+}
+
+int32_t CoreService::SetNetworkSelectionMode(int32_t slotId, int32_t selectMode,
+    const sptr<NetworkInformation> &networkInformation, bool resumeSelection,
+    const sptr<INetworkSearchCallback> &callback)
+{
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -300,13 +310,9 @@ int32_t CoreService::GetNetworkState(int32_t slotId, sptr<NetworkState> &network
 
 int32_t CoreService::SetRadioState(int32_t slotId, bool isOn, const sptr<INetworkSearchCallback> &callback)
 {
-    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
-        TELEPHONY_LOGE("Non-system applications use system APIs!");
-        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
-    }
-    if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
-        TELEPHONY_LOGE("permission denied!");
-        return TELEPHONY_ERR_PERMISSION_ERR;
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -447,13 +453,9 @@ bool CoreService::IsNrSupported(int32_t slotId)
 
 int32_t CoreService::SetNrOptionMode(int32_t slotId, int32_t mode, const sptr<INetworkSearchCallback> &callback)
 {
-    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
-        TELEPHONY_LOGE("Non-system applications use system APIs!");
-        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
-    }
-    if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
-        TELEPHONY_LOGE("permission denied!");
-        return TELEPHONY_ERR_PERMISSION_ERR;
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -729,13 +731,9 @@ int32_t CoreService::GetPreferredNetwork(int32_t slotId, const sptr<INetworkSear
 int32_t CoreService::SetPreferredNetwork(
     int32_t slotId, int32_t networkMode, const sptr<INetworkSearchCallback> &callback)
 {
-    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
-        TELEPHONY_LOGE("Non-system applications use system APIs!");
-        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
-    }
-    if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
-        TELEPHONY_LOGE("permission denied!");
-        return TELEPHONY_ERR_PERMISSION_ERR;
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -764,13 +762,9 @@ int32_t CoreService::GetNetworkCapability(
 
 int32_t CoreService::SetNetworkCapability(int32_t slotId, int32_t networkCapabilityType, int32_t networkCapabilityState)
 {
-    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
-        TELEPHONY_LOGE("Non-system applications use system APIs!");
-        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
-    }
-    if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
-        TELEPHONY_LOGE("permission denied!");
-        return TELEPHONY_ERR_PERMISSION_ERR;
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -997,6 +991,40 @@ int32_t CoreService::UnregisterImsRegInfoCallback(int32_t slotId, ImsServiceType
     return networkSearchManager_->UnregisterImsRegInfoCallback(slotId, imsSrvType, GetTokenID());
 }
 
+int32_t CoreService::RegisterEmcRescueNetInfoCallback(int32_t type, const sptr<EmcRescueNetInfoCallback> &callback)
+{
+    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
+        TELEPHONY_LOGE("Non-system applications use system APIs!");
+        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
+    }
+    if (!TelephonyPermission::CheckPermission(Permission::GET_TELEPHONY_STATE)) {
+        TELEPHONY_LOGE("Failed because no permission:GET_TELEPHONY_STATE");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    if (networkSearchManager_ == nullptr) {
+        TELEPHONY_LOGE("failed! network search manager is nullptr!");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    return networkSearchManager_->RegisterEmcRescueNetInfoCallback(GetTokenID(), type, callback);
+}
+
+int32_t CoreService::UnRegisterEmcRescueNetInfoCallback(int32_t type)
+{
+    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
+        TELEPHONY_LOGE("Non-system applications use system APIs!");
+        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
+    }
+    if (!TelephonyPermission::CheckPermission(Permission::GET_TELEPHONY_STATE)) {
+        TELEPHONY_LOGE("Failed because no permission:GET_TELEPHONY_STATE");
+        return TELEPHONY_ERR_PERMISSION_ERR;
+    }
+    if (networkSearchManager_ == nullptr) {
+        TELEPHONY_LOGE("failed! network search manager is nullptr!");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    return networkSearchManager_->UnRegisterEmcRescueNetInfoCallback(GetTokenID(), type);
+}
+
 int32_t CoreService::GetBasebandVersion(int32_t slotId, std::string &version)
 {
     if (!TelephonyPermission::CheckCallerIsSystemApp()) {
@@ -1016,13 +1044,9 @@ int32_t CoreService::GetBasebandVersion(int32_t slotId, std::string &version)
 
 int32_t CoreService::FactoryReset(int32_t slotId)
 {
-    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
-        TELEPHONY_LOGE("Non-system applications use system APIs!");
-        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
-    }
-    if (!TelephonyPermission::CheckPermission(Permission::SET_TELEPHONY_STATE)) {
-        TELEPHONY_LOGE("Permission denied!");
-        return TELEPHONY_ERR_PERMISSION_ERR;
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
     }
     if (networkSearchManager_ == nullptr) {
         TELEPHONY_LOGE("networkSearchManager_ is null");
@@ -1145,6 +1169,32 @@ int32_t CoreService::GetAllSimAccountInfoList(std::vector<IccAccountInfo> &iccAc
 int32_t CoreService::GetSimLabel(int32_t slotId, SimLabel &simLabel, const sptr<IRawParcelCallback> &callback)
 {
     return coreServiceSim_->GetSimLabel(slotId, simLabel, callback);
+}
+
+int32_t CoreService::StartEmcRescueService(int64_t ueId)
+{
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
+    }
+    if (networkSearchManager_ == nullptr) {
+        TELEPHONY_LOGE("networkSearchManager_ is null");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    return networkSearchManager_->StartEmcRescueService(ueId);
+}
+
+int32_t CoreService::StopEmcRescueService(int64_t ueId)
+{
+    int32_t checkRes = CheckSystemAppAndSetTelStatePermission();
+    if (checkRes != TELEPHONY_ERR_SUCCESS) {
+        return checkRes;
+    }
+    if (networkSearchManager_ == nullptr) {
+        TELEPHONY_LOGE("networkSearchManager_ is null");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    return networkSearchManager_->StopEmcRescueService(ueId);
 }
 
 int32_t CoreService::SendApduData(

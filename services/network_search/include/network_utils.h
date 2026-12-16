@@ -99,6 +99,8 @@ using RilFunc_Int_Event =
     std::function<int32_t(ITelRilManager *, int32_t, int32_t, const AppExecFwk::InnerEvent::Pointer &)>;
 using RilFunc_Int_Int_Event =
     std::function<int32_t(ITelRilManager *, int32_t, int32_t, int32_t, const AppExecFwk::InnerEvent::Pointer &)>;
+using RilFunc_Int_Long_Event =
+    std::function<int32_t(ITelRilManager *, int32_t, int32_t, int64_t, const AppExecFwk::InnerEvent::Pointer &)>;
 using RilFunc_Int_String_Event =
     std::function<int32_t(ITelRilManager *, int32_t, int32_t, std::string, const AppExecFwk::InnerEvent::Pointer &)>;
 class EventSender {
@@ -175,6 +177,18 @@ public:
      * @return true success
      * @return false fail
      */
+    bool SendBase(int32_t slotId, RadioEvent radioEvent, int32_t firstParam, int64_t secondParam);
+
+    /**
+     * @brief send event to RilBaseManager
+     *
+     * @param slotId sim card id
+     * @param radioEvent see RadioEvent
+     * @param firstParam used for get event and call function
+     * @param secondParam used for call function
+     * @return true success
+     * @return false fail
+     */
     bool SendBase(int32_t slotId, RadioEvent radioEvent, int32_t firstParam, std::string secondParam);
 
     /**
@@ -227,6 +241,20 @@ public:
      */
     bool SendCallback(int32_t slotId, RadioEvent radioEvent, const sptr<INetworkSearchCallback> *callback,
         int32_t firstParam, int32_t secondParam);
+    
+    /**
+     * @brief send event to RilBaseManager with callback
+     *
+     * @param slotId sim card id
+     * @param radioEvent see RadioEvent
+     * @param callback pointer to callback interface
+     * @param firstParam used for get event and param of fun
+     * @param secondParam param of fun
+     * @return true success
+     * @return false fail
+     */
+    bool SendCallback(int32_t slotId, RadioEvent radioEvent, const sptr<INetworkSearchCallback> *callback,
+        int32_t firstParam, int64_t secondParam);
 
     /**
      * @brief
@@ -304,6 +332,7 @@ private:
     static const std::map<RadioEvent, RilFunc_Event> mapFunctions_;
     static const std::map<RadioEvent, RilFunc_Int_Event> mapFunctionsInt_;
     static const std::map<RadioEvent, RilFunc_Int_Int_Event> mapFunctionsIntInt_;
+    static const std::map<RadioEvent, RilFunc_Int_Long_Event> mapFunctionsIntLong_;
     static const std::map<RadioEvent, RilFunc_Int_String_Event> mapFunctionsIntString_;
 
     std::shared_ptr<ITelRilManager> telRilManager_ = nullptr;

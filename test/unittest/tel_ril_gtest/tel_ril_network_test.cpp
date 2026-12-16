@@ -410,6 +410,108 @@ HWTEST_F(TelRilTest, Telephony_TelRil_GetRrcConnectionStateTest_0201, Function |
     ASSERT_TRUE(
         ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_GET_RRC_CONNECTION_STATE), SLOT_ID_1, GetHandler()));
 }
+
+/**
+ * @tc.number Telephony_TelRil_EnableEmcRescueTest_0101 to do ...
+ * @tc.name EnableEmcRescue of the card 1
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_EnableEmcRescueTest_0101, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE), SLOT_ID_0, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_EnableEmcRescueTest_0201 to do ...
+ * @tc.name EnableEmcRescue of the card 2
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_EnableEmcRescueTest_0201, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE), SLOT_ID_1, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_EnableEmcRescueNetworkSearchTest_0101 to do ...
+ * @tc.name EnableEmcRescueNetworkSearch of the card 1
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_EnableEmcRescueNetworkSearchTest_0101, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH),
+            SLOT_ID_0, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_EnableEmcRescueNetworkSearchTest_0201 to do ...
+ * @tc.name EnableEmcRescueNetworkSearch of the card 2
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_EnableEmcRescueNetworkSearchTest_0201, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_ENABLE_EMC_RESCUE_NETWORK_SEARCH),
+            SLOT_ID_1, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_StartEmcRescueServiceTest_0101 to do ...
+ * @tc.name StartEmcRescueService of the card 1
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_StartEmcRescueServiceTest_0101, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_START_EMC_RESCUE_SERVICE), SLOT_ID_0, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_StartEmcRescueServiceTest_0201 to do ...
+ * @tc.name StartEmcRescueService of the card 2
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_StartEmcRescueServiceTest_0201, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_START_EMC_RESCUE_SERVICE), SLOT_ID_1, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0101 to do ...
+ * @tc.name ConfigEmcRescueRsrpReport of the card 1
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0101, Function | MediumTest | Level3)
+{
+    int32_t enable = 0;
+    int32_t chgThresh = 1;
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT),
+            SLOT_ID_0, GetHandler()));
+}
+
+/**
+ * @tc.number Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0201 to do ...
+ * @tc.name ConfigEmcRescueRsrpReport of the card 2
+ * @tc.desc Function test
+ * @tc.require: issueI5BFY5
+ */
+HWTEST_F(TelRilTest, Telephony_TelRil_ConfigEmcRescueRsrpReportTest_0201, Function | MediumTest | Level3)
+{
+    ASSERT_TRUE(
+        ProcessTest(static_cast<int32_t>(DiffInterfaceId::TEST_CONFIG_EMC_RESCUE_RSRP_REPORT),
+            SLOT_ID_1, GetHandler()));
+}
 #endif // TEL_TEST_UNSUPPORT
 } // namespace Telephony
 } // namespace OHOS

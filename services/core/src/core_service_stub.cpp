@@ -42,6 +42,7 @@ CoreServiceStub::CoreServiceStub()
     AddHandlerVoiceMailToMap();
     AddHandlerPdpProfileToMap();
     AddHandlerOpkeyVersionToMap();
+    AddHandlerEmcRescueToMap();
     AddHandlerEsimToMap();
     AddHandlerManualScanToMap();
     AddHandlerCapabilityToMap();
@@ -290,6 +291,18 @@ void CoreServiceStub::AddHandlerOpkeyVersionToMap()
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetOpkeyVersion(data, reply); };
     memberFuncMap_[uint32_t(CoreServiceInterfaceCode::GET_OPNAME_VERSION)] =
         [this](MessageParcel &data, MessageParcel &reply) { return OnGetOpnameVersion(data, reply); };
+}
+
+void CoreServiceStub::AddHandlerEmcRescueToMap()
+{
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::START_EMC_RESCUE)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnStartEmcRescueService(data, reply); };
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::STOP_EMC_RESCUE)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnStopEmcRescueService(data, reply); };
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::REG_EMC_RESCUE_CALLBACK)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnRegisterEmcRescueNetInfoCallback(data, reply); };
+    memberFuncMap_[uint32_t(CoreServiceInterfaceCode::UN_REG_EMC_RESCUE_CALLBACK)] =
+        [this](MessageParcel &data, MessageParcel &reply) { return OnUnRegisterEmcRescueNetInfoCallback(data, reply); };
 }
 
 void CoreServiceStub::AddHandlerEsimToMap()
@@ -1800,6 +1813,37 @@ int32_t CoreServiceStub::OnUnregisterImsRegInfoCallback(MessageParcel &data, Mes
     return NO_ERROR;
 }
 
+int32_t CoreServiceStub::OnRegisterEmcRescueNetInfoCallback(MessageParcel &data, MessageParcel &reply)
+{
+    int32_t type = data.ReadInt32();
+    sptr<EmcRescueNetInfoCallback> callback = iface_cast<EmcRescueNetInfoCallback>(data.ReadRemoteObject());
+    int32_t result;
+    if (callback == nullptr) {
+        TELEPHONY_LOGE("callback is nullptr!");
+        result = TELEPHONY_ERR_ARGUMENT_NULL;
+    } else {
+        result = RegisterEmcRescueNetInfoCallback(type, callback);
+    }
+    bool ret = reply.WriteInt32(result);
+    if (!ret) {
+        TELEPHONY_LOGE("write reply failed.");
+        return TELEPHONY_ERR_WRITE_REPLY_FAIL;
+    }
+    return NO_ERROR;
+}
+
+int32_t CoreServiceStub::OnUnRegisterEmcRescueNetInfoCallback(MessageParcel &data, MessageParcel &reply)
+{
+    int32_t type = data.ReadInt32();
+    int32_t result = UnRegisterEmcRescueNetInfoCallback(type);
+    bool ret = reply.WriteInt32(result);
+    if (!ret) {
+        TELEPHONY_LOGE("write reply failed.");
+        return TELEPHONY_ERR_WRITE_REPLY_FAIL;
+    }
+    return NO_ERROR;
+}
+
 int32_t CoreServiceStub::OnGetBasebandVersion(MessageParcel &data, MessageParcel &reply)
 {
     int32_t slotId = data.ReadInt32();
@@ -1968,6 +2012,30 @@ int32_t CoreServiceStub::OnGetSimLabel(MessageParcel &data, MessageParcel &reply
     }
     if (!ret) {
         TELEPHONY_LOGE("OnRemoteRequest::GET_SIM_LABEL write reply failed");
+        return TELEPHONY_ERR_WRITE_REPLY_FAIL;
+    }
+    return NO_ERROR;
+}
+
+int32_t CoreServiceStub::OnStartEmcRescueService(MessageParcel &data, MessageParcel &reply)
+{
+    TELEPHONY_LOGI("OnStartEmcRescueService enter");
+    int64_t ueId = data.ReadInt64();
+    int32_t result = StartEmcRescueService(ueId);
+    if (!reply.WriteInt32(result)) {
+        TELEPHONY_LOGE("Write reply result failed.");
+        return TELEPHONY_ERR_WRITE_REPLY_FAIL;
+    }
+    return NO_ERROR;
+}
+
+int32_t CoreServiceStub::OnStopEmcRescueService(MessageParcel &data, MessageParcel &reply)
+{
+    int64_t ueId = data.ReadInt64();
+    int32_t result = StopEmcRescueService(ueId);
+    TELEPHONY_LOGI("OnStopEmcRescueService result%{public}d", result);
+    if (!reply.WriteInt32(result)) {
+        TELEPHONY_LOGE("Write reply result failed.");
         return TELEPHONY_ERR_WRITE_REPLY_FAIL;
     }
     return NO_ERROR;

@@ -431,6 +431,54 @@ enum class SimCardErrorCode {
     SET_ACTIVESIM_ERROR = 300,
 };
 
+/**
+ * @brief Indicates the state of emc rescue service.
+ */
+enum class EmcRescueStateCode {
+    /**
+     * Indicates emc rescue net info report.
+     */
+    EMC_RESCUE_NET_INFO_REPORT = 0,
+    /**
+     * Indicates emc rescue signal level report.
+     */
+    EMC_RESCUE_SIGNAL_LEVEL_REPORT,
+    /**
+     * Indicates emc rescue call answered.
+     */
+    EMC_RESCUE_CALL_ANSWERED,
+    /**
+     * Indicates emc rescue exit.
+     */
+    EMC_RESCUE_EXIT,
+};
+
+/**
+ * @brief Indicates the error code of emc rescue service failed.
+ */
+enum class EmcRescueErrorCode {
+    /**
+     * Indicates emc rescue mode set error.
+     */
+    EMC_RESCUE_MODE_SET_ERROR = 0,
+    /**
+     * Indicates emc rescue info report error.
+     */
+    EMC_RESCUE_INFO_REPORT_ERROR,
+    /**
+     * Indicates emc rescue common event publish error.
+     */
+    EMC_RESCUE_COMMON_EVENT_PUBLISH_ERROR,
+    /**
+     * Indicates emc rescue app crash error.
+     */
+    EMC_RESCUE_APP_CRASH_ERROR,
+    /**
+     * Indicates emc rescue call end failed error.
+     */
+    EMC_RESCUE_CALL_END_FAILED_ERROR,
+};
+
 class TelephonyHiSysEvent {
 public:
     template<typename... Types>
