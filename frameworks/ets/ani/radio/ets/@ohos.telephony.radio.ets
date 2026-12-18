@@ -946,6 +946,43 @@ export default namespace radio {
       dBm: int;
     }
 
+    export enum AccessType {
+      ACCESS_TYPE_TERRESTRIAL = 0,
+      ACCESS_TYPE_NON_TERRESTRIAL = 1
+    }
+
+    export enum BandType {
+      Unknown = 0,
+      Narrowband = 1,
+      Wideband = 2
+    }
+
+    export enum DataPolicy {
+      DATA_POLICY_UNKNOWN = 0,
+      DATA_POLICY_UNLIMITED = 1,
+      DATA_POLICY_LIMITED = 2
+    }
+
+    export interface ServiceCapability {
+      isVoiceSupported: boolean;
+      isDataSupported: boolean;
+      isSmsSupported: boolean;
+      isVideoSupported: boolean;
+      isEmergencySupported: boolean;
+      isMmsSupported: boolean;
+      dataPolicy: DataPolicy;
+    }
+
+    export class ServiceCapabilityInner implements ServiceCapability {
+      isVoiceSupported: boolean;
+      isDataSupported: boolean;
+      isSmsSupported: boolean;
+      isVideoSupported: boolean;
+      isEmergencySupported: boolean;
+      isMmsSupported: boolean;
+      dataPolicy: DataPolicy;
+    }
+
     export interface NetworkState {
       isCaActive: boolean;
       longOperatorName: string;
@@ -956,6 +993,9 @@ export default namespace radio {
       cfgTech: RadioTechnology;
       nsaState: NsaState;
       isEmergency: boolean;
+      accessType: AccessType;
+      bandType: BandType;
+      serviceCapability: ServiceCapability;
     }
 
     export class NetworkStateInner implements NetworkState {
@@ -968,6 +1008,9 @@ export default namespace radio {
       cfgTech: RadioTechnology;
       nsaState: NsaState;
       isEmergency: boolean;
+      accessType: AccessType;
+      bandType: BandType;
+      serviceCapability: ServiceCapability;
     }
 
     export interface CellInformation {

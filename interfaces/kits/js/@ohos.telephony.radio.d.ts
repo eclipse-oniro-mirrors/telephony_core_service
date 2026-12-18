@@ -2303,6 +2303,204 @@ declare namespace radio {
      * @since 6
      */
     isEmergency: boolean;
+
+    /**
+     * Obtains the access type of the currently registered network.
+     *
+     * <p>Returns the access information. It is used for display indication only and
+     * must not be used for service capability decisions.
+     *
+     * @type { AccessType }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    accessType: AccessType;
+
+    /**
+     * Obtains the satellite band type of the currently registered network.
+     *
+     * <p>Returns the satellite band type. It is used for display indication only and
+     * must not be used for service capability decisions.
+     *
+     * @type { BandType }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    bandType: BandType;
+
+    /**
+     * Obtains the service capability of the currently registered network.
+     *
+     * <p>Returns the service capability, which is the only basis for service decisions.
+     *
+     * @type { ServiceCapability }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    serviceCapability: ServiceCapability;
+  }
+
+  /**
+   * Describes the access type of the registered network.
+   *
+   * @enum { number }
+   * @syscap SystemCapability.Telephony.CoreService
+   * @since 24
+   */
+  export enum AccessType {
+    /**
+     * Indicates that the registered network is a terrestrial (cellular) network.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    ACCESS_TYPE_TERRESTRIAL = 0,
+
+    /**
+     * Indicates that the registered network is a non-terrestrial (satellite/NTN) network.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    ACCESS_TYPE_NON_TERRESTRIAL = 1,
+  }
+
+  /**
+   * Describes the satellite band type of the registered network.
+   *
+   * @enum { number }
+   * @syscap SystemCapability.Telephony.CoreService
+   * @since 24
+   */
+  export enum BandType {
+    /**
+     * Indicates that the satellite band type is unknown.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    Unknown = 0,
+
+    /**
+     * Indicates a narrowband satellite network.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    Narrowband = 1,
+
+    /**
+     * Indicates a wideband satellite network.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    Wideband = 2,
+  }
+
+  /**
+   * Describes the data policy of the registered network.
+   *
+   * @enum { number }
+   * @syscap SystemCapability.Telephony.CoreService
+   * @since 24
+   */
+  export enum DataPolicy {
+    /**
+     * Indicates that the data policy is unknown.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    DATA_POLICY_UNKNOWN = 0,
+
+    /**
+     * Indicates that the data service is unlimited.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    DATA_POLICY_UNLIMITED = 1,
+
+    /**
+     * Indicates that the data service is limited.
+     *
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    DATA_POLICY_LIMITED = 2,
+  }
+
+  /**
+   * Describes the service capability of the registered network.
+   *
+   * @interface ServiceCapability
+   * @syscap SystemCapability.Telephony.CoreService
+   * @since 24
+   */
+  export interface ServiceCapability {
+    /**
+     * Checks whether the voice service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isVoiceSupported: boolean;
+
+    /**
+     * Checks whether the data service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isDataSupported: boolean;
+
+    /**
+     * Checks whether the SMS service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isSmsSupported: boolean;
+
+    /**
+     * Checks whether the video service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isVideoSupported: boolean;
+
+    /**
+     * Checks whether the emergency service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isEmergencySupported: boolean;
+
+    /**
+     * Checks whether the MMS service is available.
+     *
+     * @type { boolean }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    isMmsSupported: boolean;
+
+    /**
+     * Obtains the data policy of the registered network.
+     *
+     * @type { DataPolicy }
+     * @syscap SystemCapability.Telephony.CoreService
+     * @since 24
+     */
+    dataPolicy: DataPolicy;
   }
 
   /**

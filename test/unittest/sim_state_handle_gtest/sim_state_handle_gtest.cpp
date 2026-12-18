@@ -20,6 +20,8 @@
 
 #include "core_manager_inner.h"
 #include "core_service.h"
+#include "telephony_common_utils.h"
+#include "../core_service_gtest/mock/ntn_parameter_stub.h"
 #include "icc_dialling_numbers_handler.h"
 #include "icc_dialling_numbers_manager.h"
 #include "icc_file_controller.h"
@@ -170,9 +172,14 @@ HWTEST_F(SimStateHandleTest, Telephony_SimStateHandle_004, Function | MediumTest
 HWTEST_F(SimStateHandleTest, Telephony_SimStateHandle_005, Function | MediumTest | Level1)
 {
     auto simStateHandle = std::make_shared<SimStateHandle>(simStateManager_);
-    int32_t ret = simStateHandle->IsSatelliteSupported();
-    EXPECT_GE(ret, 0);
+    NtnParameterStub parameterStub;
+    ASSERT_TRUE(parameterStub.IsValid());
+    parameterStub.Set("const.telephony.satellite.supported", "1");
+    EXPECT_TRUE(IsSatelliteSupported());
+    parameterStub.Set("const.telephony.satellite.supported", "0");
+    EXPECT_FALSE(IsSatelliteSupported());
 #ifdef CORE_SERVICE_SATELLITE
+    parameterStub.Set("const.telephony.satellite.supported", "1");
     simStateHandle->UnregisterSatelliteCallback();
 #endif // CORE_SERVICE_SATELLITE
 }

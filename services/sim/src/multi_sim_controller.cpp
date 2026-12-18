@@ -33,6 +33,7 @@
 #include "string_ex.h"
 #include "telephony_ext_wrapper.h"
 #include "multi_sim_helper.h"
+#include "telephony_common_utils.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -54,7 +55,6 @@ constexpr int32_t PSIM1_ESIM = 1;
 constexpr int32_t PSIM2_ESIM = 2;
 constexpr int32_t SIMID_INDEX0 = 0;
 constexpr int32_t EMPTY_ICCID_LEN = 10;
-constexpr int32_t DEC_TYPE = 10;
 constexpr int32_t SWITCH_SLOT_AUTO = 0;
 constexpr int32_t SWITCH_SLOT_MANUL = 1;
 constexpr int32_t SWITCH_SLOT_SIM_DONE = 2;
@@ -1110,8 +1110,8 @@ bool MultiSimController::IsNeedSetTargetPrimarySlotId()
 
 void MultiSimController::CheckIfNeedSwitchMainSlotId(bool isUserSet)
 {
-    if ((IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED) &&
-        CoreManagerInner::GetInstance().IsSatelliteEnabled()) || IsSimSlotsMapping()) {
+    if ((IsSatelliteSupported() && CoreManagerInner::GetInstance().IsSatelliteEnabled()) ||
+        IsSimSlotsMapping()) {
         RemoveEvent(WAIT_FOR_ALL_CARDS_READY_EVENT);
         SendEvent(MultiSimController::WAIT_FOR_ALL_CARDS_READY_EVENT, WAIT_FOR_SIM_SLOT_MAPPING_TIMEOUT);
         TELEPHONY_LOGW("satelliteStatusOn or simslots is mapping, no need check main slotId");

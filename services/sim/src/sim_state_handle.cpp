@@ -47,6 +47,7 @@
 #include "telephony_state_registry_client.h"
 #include "telephony_types.h"
 #include "core_manager_inner.h"
+#include "telephony_common_utils.h"
 
 using namespace OHOS::EventFwk;
 namespace OHOS {
@@ -129,7 +130,7 @@ void SimStateHandle::Init(int32_t slotId)
     slotId_ = slotId;
     ConnectService();
 #ifdef CORE_SERVICE_SATELLITE
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED)) {
+    if (IsSatelliteSupported()) {
         std::shared_ptr<SatelliteServiceClient> satelliteClient =
             DelayedSingleton<SatelliteServiceClient>::GetInstance();
         satelliteClient->AddSimHandler(slotId_, std::static_pointer_cast<TelEventHandler>(shared_from_this()));
@@ -152,14 +153,6 @@ void SimStateHandle::Init(int32_t slotId)
     externalState_ = SimState::SIM_STATE_UNKNOWN;
     CoreServiceHiSysEvent::WriteSimStateBehaviorEvent(slotId, static_cast<int32_t>(externalState_));
     externalType_ = CardType::UNKNOWN_CARD;
-}
-
-int32_t SimStateHandle::IsSatelliteSupported()
-{
-    char satelliteSupported[SYSPARA_SIZE] = { 0 };
-    GetParameter(TEL_SATELLITE_SUPPORTED, SATELLITE_DEFAULT_VALUE, satelliteSupported, SYSPARA_SIZE);
-    TELEPHONY_LOGI("satelliteSupported is %{public}s", satelliteSupported);
-    return std::atoi(satelliteSupported);
 }
 
 bool SimStateHandle::HasSimCard()
@@ -493,8 +486,7 @@ void SimStateHandle::UnInit()
         telRilManager->UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_STATE_CHANGED);
     }
 #ifdef CORE_SERVICE_SATELLITE
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED) &&
-        satelliteCallback_ != nullptr) {
+    if (IsSatelliteSupported() && satelliteCallback_ != nullptr) {
         std::shared_ptr<SatelliteServiceClient> satelliteClient =
             DelayedSingleton<SatelliteServiceClient>::GetInstance();
         satelliteClient->UnRegisterCoreNotify(slotId_, RadioEvent::RADIO_SIM_STATE_CHANGE);
@@ -514,7 +506,7 @@ void SimStateHandle::RegisterSatelliteCallback()
 
 void SimStateHandle::UnregisterSatelliteCallback()
 {
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED)) {
+    if (IsSatelliteSupported()) {
         satelliteCallback_ = nullptr;
     }
 }

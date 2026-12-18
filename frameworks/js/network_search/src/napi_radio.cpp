@@ -461,6 +461,8 @@ static void NativeGetNetworkState(napi_env env, void *data)
     asyncContext->csRoamingStatus = static_cast<int32_t>(networkState->GetCsRoamingStatus());
     asyncContext->psRoamingStatus = static_cast<int32_t>(networkState->GetPsRoamingStatus());
     asyncContext->cfgTech = static_cast<int32_t>(networkState->GetCfgTech());
+    asyncContext->accessInfo = networkState->GetAccessInfo();
+    asyncContext->serviceCapability = networkState->GetServiceCapability();
 }
 
 static void GetNetworkStateCallback(napi_env env, napi_status status, void *data)
@@ -478,6 +480,29 @@ static void GetNetworkStateCallback(napi_env env, napi_status status, void *data
         NapiUtil::SetPropertyInt32(env, callbackValue, "cfgTech", WrapRadioTech(asyncContext->cfgTech));
         NapiUtil::SetPropertyBoolean(env, callbackValue, "isCaActive", asyncContext->isCaActive);
         NapiUtil::SetPropertyBoolean(env, callbackValue, "isEmergency", asyncContext->isEmergency);
+        NapiUtil::SetPropertyInt32(
+            env, callbackValue, "accessType", static_cast<int32_t>(asyncContext->accessInfo.accessType));
+        NapiUtil::SetPropertyInt32(
+            env, callbackValue, "bandType", static_cast<int32_t>(asyncContext->accessInfo.bandType));
+        napi_value serviceCapabilityValue = nullptr;
+        napi_create_object(env, &serviceCapabilityValue);
+        if (serviceCapabilityValue != nullptr) {
+            NapiUtil::SetPropertyBoolean(
+                env, serviceCapabilityValue, "isVoiceSupported", asyncContext->serviceCapability.isVoiceSupported);
+            NapiUtil::SetPropertyBoolean(
+                env, serviceCapabilityValue, "isDataSupported", asyncContext->serviceCapability.isDataSupported);
+            NapiUtil::SetPropertyBoolean(
+                env, serviceCapabilityValue, "isSmsSupported", asyncContext->serviceCapability.isSmsSupported);
+            NapiUtil::SetPropertyBoolean(
+                env, serviceCapabilityValue, "isVideoSupported", asyncContext->serviceCapability.isVideoSupported);
+            NapiUtil::SetPropertyBoolean(env, serviceCapabilityValue, "isEmergencySupported",
+                asyncContext->serviceCapability.isEmergencySupported);
+            NapiUtil::SetPropertyBoolean(
+                env, serviceCapabilityValue, "isMmsSupported", asyncContext->serviceCapability.isMmsSupported);
+            NapiUtil::SetPropertyInt32(env, serviceCapabilityValue, "dataPolicy",
+                static_cast<int32_t>(asyncContext->serviceCapability.dataPolicy));
+            napi_set_named_property(env, callbackValue, "serviceCapability", serviceCapabilityValue);
+        }
     } else {
         JsError error = NapiUtil::ConverErrorMessageWithPermissionForJs(
             asyncContext->errorCode, "getNetworkState", GET_NETWORK_INFO);

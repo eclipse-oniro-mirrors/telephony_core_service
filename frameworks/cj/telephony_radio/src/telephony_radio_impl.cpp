@@ -260,6 +260,17 @@ namespace {
         cnetworkState.isEmergency = networkState->IsEmergency();
         cnetworkState.regState = WrapRegState(static_cast<int32_t>(networkState->GetRegStatus()));
         cnetworkState.cfgTech = WrapRadioTech(static_cast<int32_t>(networkState->GetCfgTech()));
+        const NetworkState::AccessInfo &accessInfo = networkState->GetAccessInfo();
+        cnetworkState.accessType = static_cast<int32_t>(accessInfo.accessType);
+        cnetworkState.bandType = static_cast<int32_t>(accessInfo.bandType);
+        const NetworkState::ServiceCapability &capability = networkState->GetServiceCapability();
+        cnetworkState.isVoiceSupported = capability.isVoiceSupported;
+        cnetworkState.isDataSupported = capability.isDataSupported;
+        cnetworkState.isSmsSupported = capability.isSmsSupported;
+        cnetworkState.isVideoSupported = capability.isVideoSupported;
+        cnetworkState.isEmergencySupported = capability.isEmergencySupported;
+        cnetworkState.isMmsSupported = capability.isMmsSupported;
+        cnetworkState.dataPolicy = static_cast<int32_t>(capability.dataPolicy);
         return cnetworkState;
     }
 

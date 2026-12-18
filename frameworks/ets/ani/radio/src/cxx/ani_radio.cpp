@@ -867,6 +867,17 @@ ArktsError GetNetworkState(int32_t slotId, NetworkStateAni &networkState)
     networkState.reg_state = static_cast<int32_t>(state->GetRegStatus());
     networkState.cfg_tech = static_cast<int32_t>(state->GetCfgTech());
     networkState.is_emergency = state->IsEmergency();
+    const NetworkState::AccessInfo &accessInfo = state->GetAccessInfo();
+    networkState.access_type = static_cast<int32_t>(accessInfo.accessType);
+    networkState.band_type = static_cast<int32_t>(accessInfo.bandType);
+    const NetworkState::ServiceCapability &capability = state->GetServiceCapability();
+    networkState.is_voice_supported = capability.isVoiceSupported;
+    networkState.is_data_supported = capability.isDataSupported;
+    networkState.is_sms_supported = capability.isSmsSupported;
+    networkState.is_video_supported = capability.isVideoSupported;
+    networkState.is_emergency_supported = capability.isEmergencySupported;
+    networkState.is_mms_supported = capability.isMmsSupported;
+    networkState.data_policy = static_cast<int32_t>(capability.dataPolicy);
     return ConvertArktsErrorWithPermission(errorCode, "getNetworkState",
                                            Permission::GET_NETWORK_INFO);
 }

@@ -50,6 +50,8 @@ void NetworkState::Init()
     lastPsRadioTechV2_ = RadioTech::RADIO_TECHNOLOGY_UNKNOWN;
     lastCfgTechV2_ = RadioTech::RADIO_TECHNOLOGY_UNKNOWN;
     cfgTechV2_ = RadioTech::RADIO_TECHNOLOGY_UNKNOWN;
+    accessInfo_ = AccessInfo();
+    serviceCapability_ = ServiceCapability();
 }
 
 bool NetworkState::ReadFromParcel(Parcel &parcel)
@@ -65,6 +67,44 @@ bool NetworkState::ReadFromParcel(Parcel &parcel)
     if (!ReadParcelInt(parcel)) {
         return false;
     }
+
+    if (!ReadParcelAccess(parcel)) {
+        return false;
+    }
+
+    if (!ReadParcelCapability(parcel)) {
+        return false;
+    }
+    return true;
+}
+
+bool NetworkState::ReadParcelAccess(Parcel &parcel)
+{
+    int32_t accessType = 0;
+    int32_t bandType = 0;
+    if (!parcel.ReadInt32(accessType) || !parcel.ReadInt32(bandType)) {
+        return false;
+    }
+    accessInfo_.accessType = static_cast<AccessType>(accessType);
+    accessInfo_.bandType = static_cast<BandType>(bandType);
+    return true;
+}
+
+bool NetworkState::ReadParcelCapability(Parcel &parcel)
+{
+    if (!parcel.ReadBool(serviceCapability_.isVoiceSupported) ||
+        !parcel.ReadBool(serviceCapability_.isDataSupported) ||
+        !parcel.ReadBool(serviceCapability_.isSmsSupported) ||
+        !parcel.ReadBool(serviceCapability_.isVideoSupported) ||
+        !parcel.ReadBool(serviceCapability_.isEmergencySupported) ||
+        !parcel.ReadBool(serviceCapability_.isMmsSupported)) {
+        return false;
+    }
+    int32_t dataPolicy = 0;
+    if (!parcel.ReadInt32(dataPolicy)) {
+        return false;
+    }
+    serviceCapability_.dataPolicy = static_cast<DataPolicy>(dataPolicy);
     return true;
 }
 
@@ -122,7 +162,8 @@ bool NetworkState::operator==(const NetworkState &other) const
         psOperatorInfo_.shortName == other.psOperatorInfo_.shortName &&
         csOperatorInfo_.operatorNumeric == other.csOperatorInfo_.operatorNumeric &&
         csOperatorInfo_.fullName == other.csOperatorInfo_.fullName &&
-        csOperatorInfo_.shortName == other.csOperatorInfo_.shortName;
+        csOperatorInfo_.shortName == other.csOperatorInfo_.shortName && accessInfo_ == other.accessInfo_ &&
+        serviceCapability_ == other.serviceCapability_;
 }
 
 bool NetworkState::Marshalling(Parcel &parcel) const
@@ -136,7 +177,32 @@ bool NetworkState::Marshalling(Parcel &parcel) const
     if (!MarshallingInt(parcel)) {
         return false;
     }
+    if (!MarshallingAccess(parcel)) {
+        return false;
+    }
+    if (!MarshallingCapability(parcel)) {
+        return false;
+    }
     return true;
+}
+
+bool NetworkState::MarshallingAccess(Parcel &parcel) const
+{
+    return parcel.WriteInt32(static_cast<int32_t>(accessInfo_.accessType)) &&
+        parcel.WriteInt32(static_cast<int32_t>(accessInfo_.bandType));
+}
+
+bool NetworkState::MarshallingCapability(Parcel &parcel) const
+{
+    if (!parcel.WriteBool(serviceCapability_.isVoiceSupported) ||
+        !parcel.WriteBool(serviceCapability_.isDataSupported) ||
+        !parcel.WriteBool(serviceCapability_.isSmsSupported) ||
+        !parcel.WriteBool(serviceCapability_.isVideoSupported) ||
+        !parcel.WriteBool(serviceCapability_.isEmergencySupported) ||
+        !parcel.WriteBool(serviceCapability_.isMmsSupported)) {
+        return false;
+    }
+    return parcel.WriteInt32(static_cast<int32_t>(serviceCapability_.dataPolicy));
 }
 
 bool NetworkState::MarshallingString(Parcel &parcel) const
@@ -407,8 +473,34 @@ std::string NetworkState::ToString() const
         ",cfgTech:" + std::to_string(cfgTech) + ",nrState:" + std::to_string(nrState) +
         ",psRadioTech:" + std::to_string(psRadioTech) + ",csRadioTech:" + std::to_string(csRadioTech) +
         ",cfgTechV2:" + std::to_string(cfgTechV2) + ",psRadioTechV2:" + std::to_string(psRadioTechV2) +
-        ",csRadioTechV2:" + std::to_string(csRadioTechV2));
+        ",csRadioTechV2:" + std::to_string(csRadioTechV2) +
+        ",accessType:" + std::to_string(static_cast<int32_t>(accessInfo_.accessType)));
     return content;
+}
+
+const NetworkState::AccessInfo &NetworkState::GetAccessInfo() const
+{
+    return accessInfo_;
+}
+
+void NetworkState::SetAccessInfo(const AccessInfo &info)
+{
+    accessInfo_ = info;
+}
+
+bool NetworkState::IsNtn() const
+{
+    return accessInfo_.accessType == AccessType::ACCESS_TYPE_NON_TERRESTRIAL;
+}
+
+const NetworkState::ServiceCapability &NetworkState::GetServiceCapability() const
+{
+    return serviceCapability_;
+}
+
+void NetworkState::SetServiceCapability(const ServiceCapability &capability)
+{
+    serviceCapability_ = capability;
 }
 
 void NetworkState::SetCfgTech(RadioTech tech)

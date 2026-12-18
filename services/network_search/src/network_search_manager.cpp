@@ -355,6 +355,23 @@ void NetworkSearchManager::NotifyPsRatChanged(int32_t slotId)
     }
 }
 
+void NetworkSearchManager::NotifyNtnSignalInfoRefresh(int32_t slotId)
+{
+    auto inner = FindManagerInner(slotId);
+    if (inner != nullptr && inner->networkSearchHandler_ != nullptr) {
+        inner->networkSearchHandler_->SendEvent(RadioEvent::RADIO_NTN_SIGNAL_INFO_REFRESH);
+    }
+}
+
+void NetworkSearchManager::NotifyNetworkCapabilityChanged(int32_t slotId)
+{
+    TELEPHONY_LOGD("NetworkSearchManager::NotifyNetworkCapabilityChanged slotId:%{public}d", slotId);
+    auto inner = FindManagerInner(slotId);
+    if (inner != nullptr && inner->observerHandler_ != nullptr) {
+        inner->observerHandler_->NotifyObserver(RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED);
+    }
+}
+
 void NetworkSearchManager::NotifyPsConnectionAttachedChanged(int32_t slotId)
 {
     auto inner = FindManagerInner(slotId);

@@ -29,7 +29,7 @@
 #include "emc_rescue_mode_observer.h"
 #include "emc_rescue_mode_control.h"
 #include "time_service_client.h"
-
+#include "telephony_common_utils.h"
 namespace OHOS {
 namespace Telephony {
 ffrt::mutex NetworkSearchManager::ctx_;
@@ -43,6 +43,7 @@ constexpr int ENABLE = 1;
 const int32_t EMC_RESCUE_DELAY_BOOT_TIME_MS = 60000;
 constexpr int64_t SECOND_TO_MILLI = 1000;
 const std::string PERMISSION_PUBLISH_SYSTEM_EVENT = "ohos.permission.PUBLISH_SYSTEM_COMMON_EVENT";
+
 const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandler::memberFuncMap_ = {
     { RadioEvent::RADIO_SIM_STATE_CHANGE,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
@@ -269,7 +270,11 @@ const std::map<uint32_t, NetworkSearchHandler::NsHandlerFunc> NetworkSearchHandl
     { RadioEvent::RADIO_RIL_ADAPTER_HOST_DIED,
         [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
             handler->OnRilAdapterHostDied(event);
-        } }
+        } },
+    { RadioEvent::RADIO_NTN_SIGNAL_INFO_REFRESH,
+        [](NetworkSearchHandler *handler, const AppExecFwk::InnerEvent::Pointer &event) {
+            handler->HandleNtnSignalInfoRefresh(event);
+        } },
 };
 
 NetworkSearchHandler::NetworkSearchHandler(const std::weak_ptr<NetworkSearchManager> &networkSearchManager,
@@ -453,7 +458,7 @@ void NetworkSearchHandler::RegisterOtherEvents()
     }
 #ifdef CORE_SERVICE_SATELLITE
     {
-        if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED)) {
+        if (IsSatelliteSupported()) {
             std::shared_ptr<SatelliteServiceClient> satelliteClient =
                 DelayedSingleton<SatelliteServiceClient>::GetInstance();
             satelliteClient->AddNetworkHandler(slotId_, std::static_pointer_cast<TelEventHandler>(shared_from_this()));
@@ -473,7 +478,7 @@ void NetworkSearchHandler::RegisterOtherEvents()
 #ifdef CORE_SERVICE_SATELLITE
 void NetworkSearchHandler::RegisterSatelliteCallback()
 {
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED)) {
+    if (IsSatelliteSupported()) {
         satelliteCallback_ =
             std::make_unique<SatelliteCoreCallback>(std::static_pointer_cast<TelEventHandler>(shared_from_this()))
                 .release();
@@ -487,7 +492,7 @@ void NetworkSearchHandler::RegisterSatelliteCallback()
 
 void NetworkSearchHandler::UnregisterSatelliteCallback()
 {
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED)) {
+    if (IsSatelliteSupported()) {
         satelliteCallback_ = nullptr;
     }
 }
@@ -531,8 +536,7 @@ void NetworkSearchHandler::UnregisterEvents()
         }
     }
 #ifdef CORE_SERVICE_SATELLITE
-    if (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED) &&
-        satelliteCallback_ != nullptr) {
+    if (IsSatelliteSupported() && satelliteCallback_ != nullptr) {
         std::shared_ptr<SatelliteServiceClient> satelliteClient =
             DelayedSingleton<SatelliteServiceClient>::GetInstance();
         satelliteClient->UnRegisterCoreNotify(slotId_, RadioEvent::RADIO_STATE_CHANGED);
@@ -858,6 +862,9 @@ void NetworkSearchHandler::UpdateNetworkState()
         operatorName_->HandleOperatorInfo(operatorInfoResult_);
         operatorName_->TrySetLongOperatorNameWithTranslation();
     }
+    if (networkRegister_ != nullptr) {
+        networkRegister_->UpdateNtnState();
+    }
     auto networkSearchManager = networkSearchManager_.lock();
     if (networkSearchManager == nullptr) {
         return;
@@ -1142,6 +1149,17 @@ void NetworkSearchHandler::GetSignalInfo(std::vector<sptr<SignalInformation>> &s
     if (signalInfo_ != nullptr) {
         signalInfo_->GetSignalInfoList(signals);
     }
+}
+
+void NetworkSearchHandler::HandleNtnSignalInfoRefresh(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    if (signalInfo_ == nullptr) {
+        return;
+    }
+    TELEPHONY_LOGI("refresh signal info for ntn rat change slotId:%{public}d", slotId_);
+    std::vector<sptr<SignalInformation>> signals;
+    signalInfo_->GetSignalInfoList(signals);
+    signalInfo_->PublishSignalInfo(slotId_, signals);
 }
 
 bool NetworkSearchHandler::TimeOutCheck(int64_t &lastTime, bool checkTime)
@@ -1667,7 +1685,7 @@ bool NetworkSearchHandler::CheckRegistrationState(const std::shared_ptr<NetworkS
 void NetworkSearchHandler::SatelliteStatusChanged(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
-        TELEPHONY_LOGE("NetworkSearchHandler::RadioResidentNetworkChange event is nullptr!");
+        TELEPHONY_LOGE("NetworkSearchHandler::SatelliteStatusChanged event is nullptr!");
         return;
     }
     auto satelliteStatus = event->GetSharedObject<SatelliteStatus>();
@@ -1844,14 +1862,6 @@ void NetworkSearchHandler::SetCellRequestMinInterval(uint32_t minInterval)
     cellRequestMinInterval_ = minInterval;
 }
 
-int32_t NetworkSearchHandler::IsSatelliteSupported() const
-{
-    char satelliteSupported[SYSPARA_SIZE] = { 0 };
-    GetParameter(TEL_SATELLITE_SUPPORTED, SATELLITE_DEFAULT_VALUE, satelliteSupported, SYSPARA_SIZE);
-    TELEPHONY_LOGI("satelliteSupported is %{public}s", satelliteSupported);
-    return std::atoi(satelliteSupported);
-}
-
 int32_t NetworkSearchHandler::IsEmcRescueModeActive() const
 {
     char emcRescueModeStatus[SYSPARA_SIZE] = { 0 };
@@ -1862,11 +1872,7 @@ int32_t NetworkSearchHandler::IsEmcRescueModeActive() const
 
 bool NetworkSearchHandler::IsSatelliteOn() const
 {
-    bool isSatelliteOn = CoreManagerInner::GetInstance().IsSatelliteEnabled();
-    bool isSupportSatellite = (IsSatelliteSupported() == static_cast<int32_t>(SatelliteValue::SATELLITE_SUPPORTED));
-    bool isSatelliteState = isSatelliteOn && isSupportSatellite;
-    TELEPHONY_LOGI("NetworkSearchHandler::IsSatelliteOn %{public}d", isSatelliteState);
-    return isSatelliteState;
+    return CoreManagerInner::GetInstance().IsSatelliteEnabled() && IsSatelliteSupported();
 }
 
 void NetworkSearchHandler::ClearSignalAndCellInfoList() const
@@ -1876,10 +1882,7 @@ void NetworkSearchHandler::ClearSignalAndCellInfoList() const
         signalInfo_->Reset();
         std::vector<sptr<SignalInformation>> signals;
         signalInfo_->GetSignalInfoList(signals);
-        if (TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ != nullptr) {
-            TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_(slotId_, signals);
-        }
-        DelayedSingleton<NetworkSearchNotify>::GetInstance()->NotifySignalInfoUpdated(slotId_, signals);
+        signalInfo_->PublishSignalInfo(slotId_, signals);
     }
     if (cellInfo_ != nullptr) {
         cellInfo_->ClearCellInfoList();

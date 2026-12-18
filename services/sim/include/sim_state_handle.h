@@ -199,7 +199,6 @@ private:
     std::string GetAidByCardType(CardType type);
     bool IsRadioStateUnavailable(const AppExecFwk::InnerEvent::Pointer &event);
     void ProcessRadioStateUnavailable();
-    int32_t IsSatelliteSupported();
     void GetSimIOResult(int32_t slotId, const AppExecFwk::InnerEvent::Pointer &event);
     void ProcessNewSimStatus(int newSimStatus);
     void PublishHotZoneInd(int32_t newSimStatus, int32_t slotId);

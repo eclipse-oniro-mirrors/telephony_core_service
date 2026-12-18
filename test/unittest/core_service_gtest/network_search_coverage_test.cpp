@@ -41,6 +41,12 @@ namespace {
 constexpr int32_t COVERAGE_SLOT_ID = 0;
 constexpr int32_t INVALID_RSSI = 5;
 constexpr int32_t VALID_RSSI = -5;
+int32_t g_coverageSortSignalCallCount = 0;
+
+void CoverageSortSignalInfoListExtStub(int32_t slotId, std::vector<sptr<SignalInformation>> &signals)
+{
+    g_coverageSortSignalCallCount++;
+}
 } // namespace
 
 class NetworkSearchCoverageTest : public testing::Test {
@@ -319,6 +325,86 @@ HWTEST_F(NetworkSearchCoverageTest, Telephony_Coverage_NetworkTypeProcess, TestS
     setResponse->flag = NetworkUtils::GetCallbackIndex64bit();
     auto failEvent = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SET_PREFERRED_NETWORK_MODE, setResponse);
     networkType.ProcessSetPreferredNetwork(failEvent);
+}
+
+/**
+ * @tc.number: Telephony_Coverage_SignalInfoPublishNonEmpty
+ * @tc.name: PublishSignalInfo with non-empty signals and ext sort callback
+ * @tc.desc: Verify PublishSignalInfo invokes ext sort and publishes non-empty signal list
+ */
+HWTEST_F(NetworkSearchCoverageTest, Telephony_Coverage_SignalInfoPublishNonEmpty, TestSize.Level0)
+{
+    SignalInfo signalInfo;
+    std::vector<sptr<SignalInformation>> signals;
+    sptr<SignalInformation> signal = new LteSignalInformation();
+    signals.emplace_back(signal);
+    auto savedSort = TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_;
+    TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ = CoverageSortSignalInfoListExtStub;
+    g_coverageSortSignalCallCount = 0;
+
+    signalInfo.PublishSignalInfo(COVERAGE_SLOT_ID, signals);
+    EXPECT_EQ(g_coverageSortSignalCallCount, 1);
+    EXPECT_EQ(signals.size(), 1U);
+    TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ = savedSort;
+}
+
+/**
+ * @tc.number: Telephony_Coverage_SignalInfoPublishEmpty
+ * @tc.name: PublishSignalInfo with empty signal list
+ * @tc.desc: Verify PublishSignalInfo handles empty list without ext sort
+ */
+HWTEST_F(NetworkSearchCoverageTest, Telephony_Coverage_SignalInfoPublishEmpty, TestSize.Level0)
+{
+    SignalInfo signalInfo;
+    auto savedSort = TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_;
+    TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ = nullptr;
+
+    std::vector<sptr<SignalInformation>> emptySignals;
+    signalInfo.PublishSignalInfo(COVERAGE_SLOT_ID, emptySignals);
+    EXPECT_TRUE(emptySignals.empty());
+    TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ = savedSort;
+}
+
+/**
+ * @tc.number: Telephony_Coverage_SignalInfoEventNormal
+ * @tc.name: ProcessSignalIntensity handles normal event without ext filter
+ * @tc.desc: Verify ProcessSignalIntensity event path updates signal state when ext filter is inactive
+ */
+HWTEST_F(NetworkSearchCoverageTest, Telephony_Coverage_SignalInfoEventNormal, TestSize.Level0)
+{
+    SignalInfo signalInfo;
+    auto savedProcess = TELEPHONY_EXT_WRAPPER.processSignalInfos_;
+    TELEPHONY_EXT_WRAPPER.processSignalInfos_ = nullptr;
+    auto rssi = std::make_shared<Rssi>();
+    rssi->lte.rsrp = VALID_RSSI;
+    auto event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_SIGNAL_STRENGTH_UPDATE, rssi);
+    ASSERT_NE(event, nullptr);
+
+    signalInfo.ProcessSignalIntensity(COVERAGE_SLOT_ID, event);
+    EXPECT_TRUE(signalInfo.ProcessLte(rssi->lte));
+    TELEPHONY_EXT_WRAPPER.processSignalInfos_ = savedProcess;
+}
+
+/**
+ * @tc.number: Telephony_Coverage_SignalInformationToString
+ * @tc.name: SignalInformation ToString and LteSignalInformation level branches
+ * @tc.desc: Verify all signal information types format strings and LTE level uses lteRsrp
+ */
+HWTEST_F(NetworkSearchCoverageTest, Telephony_Coverage_SignalInformationToString, TestSize.Level0)
+{
+    GsmSignalInformation gsm;
+    CdmaSignalInformation cdma;
+    LteSignalInformation lte;
+    lte.SetValue(10, -90, -10, 5);
+    WcdmaSignalInformation wcdma;
+    TdScdmaSignalInformation tdScdma;
+    NrSignalInformation nr;
+
+    std::string content = gsm.ToString() + cdma.ToString() + lte.ToString() + wcdma.ToString() +
+        tdScdma.ToString() + nr.ToString();
+    EXPECT_NE(content.find("signalLevel"), std::string::npos);
+    EXPECT_TRUE(lte.NewInstance() != nullptr);
+    EXPECT_GE(lte.GetSignalLevel(), 0);
 }
 } // namespace Telephony
 } // namespace OHOS

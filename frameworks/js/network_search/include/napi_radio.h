@@ -198,6 +198,8 @@ struct GetStateContext : BaseContext {
     int32_t nsaState = static_cast<int32_t>(NsaState::NSA_STATE_NOT_SUPPORT);
     bool isCaActive = false;
     bool isEmergency = false;
+    NetworkState::AccessInfo accessInfo;
+    NetworkState::ServiceCapability serviceCapability;
 };
 
 struct GetISOCountryCodeContext : BaseContext {

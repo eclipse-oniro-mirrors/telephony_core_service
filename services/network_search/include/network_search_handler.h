@@ -29,7 +29,9 @@
 #include "operator_name.h"
 #include "radio_event.h"
 #include "radio_info.h"
+#ifdef CORE_SERVICE_SATELLITE
 #include "satellite_core_callback.h"
+#endif
 #include "signal_info.h"
 #include "system_ability_status_change_stub.h"
 #include "tel_event_handler.h"
@@ -38,7 +40,9 @@
 
 namespace OHOS {
 namespace Telephony {
+
 class NetworkSearchManager;
+class NetworkSearchState;
 class NetworkSearchHandler : public TelEventHandler {
 public:
     using NsHandlerFunc = std::function<void(NetworkSearchHandler *, const AppExecFwk::InnerEvent::Pointer &)>;
@@ -52,6 +56,7 @@ public:
     void UnregisterEvents();
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
     void GetSignalInfo(std::vector<sptr<SignalInformation>> &signals);
+    void HandleNtnSignalInfoRefresh(const AppExecFwk::InnerEvent::Pointer &event);
     void UpdatePhone(RadioTech csRadioTech, const RadioTech &psRadioTech) const;
     int32_t GetCellInfoList(std::vector<sptr<CellInformation>> &cells);
     int32_t GetNeighboringCellInfoList(std::vector<sptr<CellInformation>> &cells);
@@ -166,7 +171,6 @@ private:
     void OnRilAdapterHostDied(const AppExecFwk::InnerEvent::Pointer &event);
     bool InitOperatorName();
     void SubscribeSystemAbility();
-    int32_t IsSatelliteSupported() const;
     void GetNrSsbIdResponse(const AppExecFwk::InnerEvent::Pointer &event);
     void SyncGetSsbInfoResponse();
     bool SubModuleInit();
