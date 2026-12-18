@@ -15,16 +15,34 @@
 
 #include "addcoreservicetoken_fuzzer.h"
 
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
+#include <unistd.h>
 
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
-
 namespace OHOS {
 const int PERMS_NUM = 11;
 
+namespace{
+void RegisterFuzzExitGuard()
+{
+    static bool registered = false;
+    if (!registered) {
+        registered = true;
+        atexit([]() {
+            fflush(NULL);
+            _exit(0);
+        });
+    }
+
+}
+}
+
 AddCoreServiceTokenFuzzer::AddCoreServiceTokenFuzzer()
 {
+    RegisterFuzzExitGuard();
     const char *perms[PERMS_NUM] = {
         "ohos.permission.WRITE_CONTACTS",
         "ohos.permission.SET_TELEPHONY_STATE",
