@@ -25,21 +25,21 @@
 namespace OHOS {
 const int PERMS_NUM = 11;
 
-namespace{
-void FuzzExitHandler()
-{
-    fflush(stdout);
-    fflush(stderr);
-    _exit(0);
-}
+namespace {
+class FuzzExitGuard {
+public:
+    FuzzExitGuard() = default;
+    ~FuzzExitGuard()
+    {
+        fflush(stdout);
+        fflush(stderr);
+        _exit(0);
+    }
+};
+
 void RegisterFuzzExitGuard()
 {
-    static bool registered = false;
-    if (!registered) {
-        registered = true;
-        atexit(FuzzExitHandler);
-    }
-
+    static FuzzExitGuard exitGuard;
 }
 }
 
