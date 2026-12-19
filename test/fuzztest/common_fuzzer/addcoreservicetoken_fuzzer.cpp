@@ -16,7 +16,6 @@
 #include "addcoreservicetoken_fuzzer.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <iostream>
 #include <unistd.h>
 
