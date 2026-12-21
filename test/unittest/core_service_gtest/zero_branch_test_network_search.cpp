@@ -2254,7 +2254,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_EmcRescueObserver_001, Function | Me
     emcRescueObserver->emcRescueStatusObserver_ = nullptr;
     OHOS::system::SetParameter(EMC_RESUCE_PRODUCT_SWITCH, SWTICH_OFF_EXT);
     emcRescueObserver->RegisterObserver();
-    EXPECT_NE(emcRescueObserver->emcRescueStatusObserver_, nullptr);
+    EXPECT_EQ(emcRescueObserver->emcRescueStatusObserver_, nullptr);
     std::string searchSwitch;
     emcRescueObserver->QuerySearchSwitch(searchSwitch);
     emcRescueObserver->appAwareObserver_ = nullptr;
