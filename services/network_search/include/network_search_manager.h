@@ -40,6 +40,7 @@
 
 namespace OHOS {
 namespace Telephony {
+
 class ManualNetworkScan;
 enum class HandleRunningState { STATE_NOT_START, STATE_RUNNING };
 /**
@@ -229,6 +230,8 @@ public:
     void NotifyPsConnectionAttachedChanged(int32_t slotId);
     void NotifyPsConnectionDetachedChanged(int32_t slotId);
     void NotifyPsRatChanged(int32_t slotId);
+    void NotifyNtnSignalInfoRefresh(int32_t slotId);
+    void NotifyNetworkCapabilityChanged(int32_t slotId);
     void NotifyEmergencyOpenChanged(int32_t slotId);
     void NotifyEmergencyCloseChanged(int32_t slotId);
     void NotifyNrStateChanged(int32_t slotId);

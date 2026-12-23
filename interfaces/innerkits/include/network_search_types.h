@@ -75,6 +75,57 @@ enum class RoamingType {
 };
 
 /**
+ * @brief Describes the NTN network type of the registered network.
+ */
+enum class BandType : int32_t {
+    /**
+     * Indicates the NTN network type is unknown or the network is not NTN.
+     */
+    Unknown = 0,
+    /**
+     * Indicates the registered NTN network is a narrowband network.
+     */
+    Narrowband = 1,
+    /**
+     * Indicates the registered NTN network is a wideband network.
+     */
+    Wideband = 2,
+};
+
+/**
+ * @brief Describes the access type of the registered network. It is used for display indication only and
+ * must not be used for service capability decisions.
+ */
+enum class AccessType : int32_t {
+    /**
+     * Indicates the registered network is a terrestrial (cellular) network.
+     */
+    ACCESS_TYPE_TERRESTRIAL = 0,
+    /**
+     * Indicates the registered network is a non-terrestrial (satellite/NTN) network.
+     */
+    ACCESS_TYPE_NON_TERRESTRIAL = 1,
+};
+
+/**
+ * @brief Describes the data policy applied when the device camps on an NTN network.
+ */
+enum class DataPolicy : int32_t {
+    /**
+     * Indicates the data policy is unknown or not configured.
+     */
+    DATA_POLICY_UNKNOWN = 0,
+    /**
+     * Indicates the data on NTN is not restricted.
+     */
+    DATA_POLICY_UNLIMITED = 1,
+    /**
+     * Indicates the data on NTN is restricted.
+     */
+    DATA_POLICY_LIMITED = 2,
+};
+
+/**
  * @brief Describes the radio access technology.
  */
 enum class RadioTech {

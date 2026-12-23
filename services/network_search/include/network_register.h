@@ -22,6 +22,7 @@
 
 #include "tel_ril_network_parcel.h"
 #include "network_search_state.h"
+#include "operator_config_types.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -31,6 +32,7 @@ public:
         std::weak_ptr<NetworkSearchManager> networkSearchManager, int32_t slotId);
     virtual ~NetworkRegister() = default;
     void InitNrConversionConfig();
+    void UpdateNtnState();
     void ProcessPsRegister(const std::shared_ptr<PsRegStatusResultInfo> psRegStatusResult);
     void ProcessCsRegister(const std::shared_ptr<CsRegStatusInfo> csRegStateResult);
     void ProcessRestrictedState(const AppExecFwk::InnerEvent::Pointer &event) const;
@@ -73,6 +75,14 @@ private:
     void UpdateNetworkSearchState(RegServiceState regStatus, RadioTech tech, RadioTech techV2, RoamingType roam,
         DomainType type);
     void PrintCurrentRegistrationState(RilRegister regStatus, TelRilRadioTech tech, RoamingType roam, int32_t slotId);
+    bool IsValidNtnPlmn(const std::string &plmn) const;
+    bool IsNtnSupported() const;
+    bool IsNtnSupportedByOperator(const OperatorConfig &config) const;
+    BandType GetBandType(const OperatorConfig &config) const;
+    DataPolicy GetDataPolicy(const OperatorConfig &config) const;
+    void SetNtnServiceBit(const std::string &token, NetworkState::ServiceCapability &capability) const;
+    bool MatchNtnPlmn(const std::string &entry, const std::string &plmn,
+        NetworkState::ServiceCapability &capability) const;
 
 private:
     std::shared_ptr<NetworkSearchState> networkSearchState_ = nullptr;

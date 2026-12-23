@@ -18,7 +18,9 @@
 
 #include "global_guard_init.h"
 #include "gtest/gtest.h"
+#include <gmock/gmock.h>
 #include "core_manager_inner.h"
+#include "mock_i_network_search_manager.h"
 #include "core_service_proxy.h"
 #include "network_search_manager.h"
 #include "resource_utils.h"
@@ -316,6 +318,105 @@ HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_001, Function |
         TELEPHONY_SUCCESS);
     EXPECT_EQ(mInner.UnRegisterCoreNotify(INVALID_SLOTID, handler, RadioEvent::RADIO_SIM_RECORDS_LOADED),
         TELEPHONY_SUCCESS);
+}
+
+/**
+ * @tc.number: Telephony_CoreManagerInner_NtnCapabilityNotify
+ * @tc.name: Test RegisterCoreNotify and UnRegisterCoreNotify route capability event
+ * @tc.desc: Verify capability changed event routes to networkSearchManager and fails on null manager
+ */
+HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_NtnCapabilityNotify, Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    auto telRilManager = std::make_shared<TelRilManager>();
+    std::shared_ptr<AppExecFwk::EventHandler> handler;
+
+    mInner.telRilManager_ = telRilManager;
+    EXPECT_EQ(mInner.RegisterCoreNotify(INVALID_SLOTID, handler,
+        RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED, nullptr), TELEPHONY_ERR_LOCAL_PTR_NULL);
+    EXPECT_EQ(mInner.UnRegisterCoreNotify(INVALID_SLOTID, handler,
+        RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED), TELEPHONY_ERR_LOCAL_PTR_NULL);
+
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    mInner.networkSearchManager_ = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    EXPECT_EQ(mInner.RegisterCoreNotify(INVALID_SLOTID, handler,
+        RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED, nullptr), TELEPHONY_SUCCESS);
+    EXPECT_EQ(mInner.UnRegisterCoreNotify(INVALID_SLOTID, handler,
+        RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED), TELEPHONY_SUCCESS);
+}
+
+/**
+ * @tc.number: CoreManagerInner_GetServiceCapability_Null
+ * @tc.name: GetServiceCapability with null network search manager
+ * @tc.desc: Verify GetServiceCapability returns local pointer null error when manager is null
+ */
+HWTEST_F(CoreServiceNativeBranchTest, CoreManagerInner_GetServiceCapability_Null, Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    NetworkState::ServiceCapability capability;
+    EXPECT_EQ(mInner.GetServiceCapability(INVALID_SLOTID, capability), TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+/**
+ * @tc.number: CoreManagerInner_GetServiceCapability_StatusFail
+ * @tc.name: GetServiceCapability when GetNetworkStatus fails
+ * @tc.desc: Verify GetServiceCapability propagates the GetNetworkStatus error code
+ */
+HWTEST_F(CoreServiceNativeBranchTest, CoreManagerInner_GetServiceCapability_StatusFail,
+    Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    auto mockNet = std::make_shared<testing::NiceMock<MockINetworkSearch>>();
+    EXPECT_CALL(*mockNet, GetNetworkStatus(INVALID_SLOTID, testing::_))
+        .WillOnce(testing::Return(TELEPHONY_ERR_SLOTID_INVALID));
+    mInner.networkSearchManager_ = mockNet;
+    NetworkState::ServiceCapability capability;
+    EXPECT_EQ(mInner.GetServiceCapability(INVALID_SLOTID, capability), TELEPHONY_ERR_SLOTID_INVALID);
+}
+
+/**
+ * @tc.number: CoreManagerInner_GetServiceCapability_NullState
+ * @tc.name: GetServiceCapability when network state is null
+ * @tc.desc: Verify GetServiceCapability returns local pointer null error when network state is null
+ */
+HWTEST_F(CoreServiceNativeBranchTest, CoreManagerInner_GetServiceCapability_NullState,
+    Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    auto mockNet = std::make_shared<testing::NiceMock<MockINetworkSearch>>();
+    sptr<NetworkState> nullState = nullptr;
+    EXPECT_CALL(*mockNet, GetNetworkStatus(INVALID_SLOTID, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgReferee<1>(nullState),
+            testing::Return(TELEPHONY_SUCCESS)));
+    mInner.networkSearchManager_ = mockNet;
+    NetworkState::ServiceCapability capability;
+    EXPECT_EQ(mInner.GetServiceCapability(INVALID_SLOTID, capability), TELEPHONY_ERR_LOCAL_PTR_NULL);
+}
+
+/**
+ * @tc.number: CoreManagerInner_GetServiceCapability_Success
+ * @tc.name: GetServiceCapability returns network state capability
+ * @tc.desc: Verify GetServiceCapability copies service capability from network state on success
+ */
+HWTEST_F(CoreServiceNativeBranchTest, CoreManagerInner_GetServiceCapability_Success,
+    Function | MediumTest | Level1)
+{
+    CoreManagerInner mInner;
+    auto mockNet = std::make_shared<testing::NiceMock<MockINetworkSearch>>();
+    sptr<NetworkState> networkState = new NetworkState();
+    NetworkState::ServiceCapability expected;
+    expected.isVoiceSupported = true;
+    expected.isDataSupported = true;
+    expected.dataPolicy = DataPolicy::DATA_POLICY_LIMITED;
+    networkState->SetServiceCapability(expected);
+    EXPECT_CALL(*mockNet, GetNetworkStatus(INVALID_SLOTID, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgReferee<1>(networkState),
+            testing::Return(TELEPHONY_SUCCESS)));
+    mInner.networkSearchManager_ = mockNet;
+
+    NetworkState::ServiceCapability actual;
+    EXPECT_EQ(mInner.GetServiceCapability(INVALID_SLOTID, actual), TELEPHONY_SUCCESS);
+    EXPECT_TRUE(actual == expected);
 }
 
 HWTEST_F(CoreServiceNativeBranchTest, Telephony_CoreManagerInner_002, Function | MediumTest | Level1)

@@ -47,6 +47,7 @@ public:
     void SetNrState(NrState state);
     void SetCfgTech(RadioTech tech);
     void SetCfgTechV2(RadioTech tech);
+    void SetNtnState(const NetworkState::AccessInfo &access, const NetworkState::ServiceCapability &capability);
     std::unique_ptr<NetworkState> GetNetworkStatus();
     int32_t GetImsStatus(ImsServiceType imsSrvType, ImsRegInfo &info);
     void SetImsStatus(bool imsRegStatus);
@@ -59,6 +60,7 @@ private:
     void NotifyPsRegStatusChange();
     void NotifyPsRoamingStatusChange();
     void NotifyPsRadioTechChange();
+    void NotifyNetworkCapabilityChanged();
     void NotifyEmergencyChange();
     void NotifyNrStateChange();
     void NotifyImsStateChange(ImsServiceType imsSrvType, const ImsRegInfo &info);

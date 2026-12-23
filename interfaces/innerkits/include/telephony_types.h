@@ -205,9 +205,14 @@ inline bool GetDynamicPowerOffModeSwitchWithStr()
     return system::GetBoolParameter(DYNAMIC_POWEROFF_MODEM_WITH_STR, false);
 }
 
-enum SatelliteValue {
-    SATELLITE_NOT_SUPPORTED = 0,
-    SATELLITE_SUPPORTED = 1,
+enum SatValue {
+    SAT_NOT_SUPPORTED = 0,
+    SAT_SUPPORTED = 1
+};
+
+enum SatSupportType : uint32_t {
+    SAT_TYPE_NOSUPPORT = 0b00000000,
+    SAT_LTE_NTN = 0b10000000
 };
 
 enum SimSlotId {

@@ -351,6 +351,15 @@ namespace Telephony {
         int32_t nsaState;
         bool isCaActive;
         bool isEmergency;
+        int32_t accessType;
+        int32_t bandType;
+        bool isVoiceSupported;
+        bool isDataSupported;
+        bool isSmsSupported;
+        bool isVideoSupported;
+        bool isEmergencySupported;
+        bool isMmsSupported;
+        int32_t dataPolicy;
     };
 
     struct CSignalInformation {

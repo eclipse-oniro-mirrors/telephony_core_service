@@ -145,9 +145,9 @@ SignalInformation::NetworkType GsmSignalInformation::GetNetworkType() const
 
 std::string GsmSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(GsmSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content("networkType:" + std::to_string(netWorkType) + ",gsmRxlev:" + std::to_string(gsmRxlev_) +
-        ",signalLevel:" + std::to_string(GsmSignalInformation::GetSignalLevel()) +
+        ",signalLevel:" + std::to_string(GetSignalLevel()) +
         ",gsmBer:" + std::to_string(gsmBer_));
     return content;
 }
@@ -271,10 +271,10 @@ SignalInformation::NetworkType CdmaSignalInformation::GetNetworkType() const
 
 std::string CdmaSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(CdmaSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content(",networkType:" + std::to_string(netWorkType) + ",cdmaRssi:" + std::to_string(cdmaRssi_) +
         ",cdmaEcno:" + std::to_string(cdmaEcno_) +
-        ",signalLevel:" + std::to_string(CdmaSignalInformation::GetSignalLevel()));
+        ",signalLevel:" + std::to_string(GetSignalLevel()));
     return content;
 }
 
@@ -397,11 +397,10 @@ int32_t LteSignalInformation::GetSignalLevel() const
         return signalLevel_;
     }
     int32_t level = SIGNAL_LEVEL_INVALID;
-    int32_t lteRsrp = GetRsrp();
     if (ValidateLteValue()) {
         // Reference: TS 27.007 section 8.69
         for (int32_t i = signalBar_; i >= 0; --i) {
-            if (lteRsrp >= LTE_SIGNAL_THRESHOLD[i]) {
+            if (lteRsrp_ >= LTE_SIGNAL_THRESHOLD[i]) {
                 level = i;
                 break;
             }
@@ -419,10 +418,10 @@ SignalInformation::NetworkType LteSignalInformation::GetNetworkType() const
 
 std::string LteSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(LteSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content("networkType:" + std::to_string(netWorkType) + ",lteRsrp:" + std::to_string(lteRsrp_) +
         ",lteRsrq:" + std::to_string(lteRsrq_) + ",lteSnr:" + std::to_string(lteSnr_) + ",lteRxlev:" +
-        std::to_string(rxlev_) + ",signalLevel:" + std::to_string(LteSignalInformation::GetSignalLevel()));
+        std::to_string(rxlev_) + ",signalLevel:" + std::to_string(GetSignalLevel()));
     return content;
 }
 
@@ -432,7 +431,7 @@ sptr<SignalInformation> LteSignalInformation::NewInstance() const
     if (lte == nullptr) {
         return nullptr;
     }
-    lte->SetValue(this->rxlev_, this->lteRsrp_, this->lteRsrq_, this->lteSnr_);
+    lte->SetValue(rxlev_, lteRsrp_, lteRsrq_, lteSnr_);
     return lte.release();
 }
 
@@ -581,10 +580,10 @@ SignalInformation::NetworkType WcdmaSignalInformation::GetNetworkType() const
 
 std::string WcdmaSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(WcdmaSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content("networkType:" + std::to_string(netWorkType) + ",wcdmaRscp:" + std::to_string(wcdmaRscp_) +
         ",wcdmaEcio:" + std::to_string(wcdmaEcio_) + ",wcdmaBer:" + std::to_string(wcdmaBer_) + ",wcdmaRxlev:" +
-        std::to_string(wcdmaRxlev_) + ",signalLevel:" + std::to_string(WcdmaSignalInformation::GetSignalLevel()));
+        std::to_string(wcdmaRxlev_) + ",signalLevel:" + std::to_string(GetSignalLevel()));
     return content;
 }
 
@@ -717,9 +716,9 @@ SignalInformation::NetworkType TdScdmaSignalInformation::GetNetworkType() const
 
 std::string TdScdmaSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(TdScdmaSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content("networkType:" + std::to_string(netWorkType) + ",tdScdmaRscp:" + std::to_string(tdScdmaRscp_) +
-        ",signalLevel:" + std::to_string(TdScdmaSignalInformation::GetSignalLevel()));
+        ",signalLevel:" + std::to_string(GetSignalLevel()));
     return content;
 }
 
@@ -848,10 +847,10 @@ SignalInformation::NetworkType NrSignalInformation::GetNetworkType() const
 
 std::string NrSignalInformation::ToString() const
 {
-    int32_t netWorkType = static_cast<int32_t>(NrSignalInformation::GetNetworkType());
+    int32_t netWorkType = static_cast<int32_t>(GetNetworkType());
     std::string content("networkType:" + std::to_string(netWorkType) + ",nrRsrp:" + std::to_string(nrRsrp_) +
                         ",nrRsrq:" + std::to_string(nrRsrq_) + ",nrSinr:" + std::to_string(nrSinr_) +
-                        ",signalLevel:" + std::to_string(NrSignalInformation::GetSignalLevel()));
+                        ",signalLevel:" + std::to_string(GetSignalLevel()));
     return content;
 }
 

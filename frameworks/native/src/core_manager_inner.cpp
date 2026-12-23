@@ -145,7 +145,7 @@ int32_t CoreManagerInner::GetMaxSimCount(void)
 int32_t CoreManagerInner::RegisterCoreNotify(
     int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &handler, int what, int32_t *obj)
 {
-    if (what >= RadioEvent::RADIO_PS_CONNECTION_ATTACHED && what <= RadioEvent::RADIO_FACTORY_RESET) {
+    if (what >= RadioEvent::RADIO_PS_CONNECTION_ATTACHED && what <= RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED) {
         if (networkSearchManager_ == nullptr) {
             TELEPHONY_LOGE("networkSearchManager is null!");
             return TELEPHONY_ERR_LOCAL_PTR_NULL;
@@ -177,7 +177,8 @@ int32_t CoreManagerInner::RegisterCoreNotify(
 int32_t CoreManagerInner::UnRegisterCoreNotify(
     int32_t slotId, const std::shared_ptr<AppExecFwk::EventHandler> &observerCallBack, int what)
 {
-    if (what >= RadioEvent::RADIO_PS_CONNECTION_ATTACHED && what <= RadioEvent::RADIO_EMERGENCY_STATE_CLOSE) {
+    if ((what >= RadioEvent::RADIO_PS_CONNECTION_ATTACHED && what <= RadioEvent::RADIO_EMERGENCY_STATE_CLOSE) ||
+        what == RadioEvent::RADIO_NETWORK_CAPABILITY_CHANGED) {
         if (networkSearchManager_ == nullptr) {
             TELEPHONY_LOGE("networkSearchManager is null!");
             return TELEPHONY_ERR_LOCAL_PTR_NULL;
@@ -1502,6 +1503,26 @@ int32_t CoreManagerInner::GetPsRadioTech(int32_t slotId, int32_t &psRadioTech)
         return TELEPHONY_ERR_LOCAL_PTR_NULL;
     }
     return networkSearchManager_->GetPsRadioTech(slotId, psRadioTech);
+}
+
+int32_t CoreManagerInner::GetServiceCapability(int32_t slotId, NetworkState::ServiceCapability &capability)
+{
+    if (networkSearchManager_ == nullptr) {
+        TELEPHONY_LOGE("networkSearchManager is null!");
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    sptr<NetworkState> networkState = nullptr;
+    int32_t ret = networkSearchManager_->GetNetworkStatus(slotId, networkState);
+    if (ret != TELEPHONY_ERR_SUCCESS) {
+        TELEPHONY_LOGE("GetServiceCapability get networkStatus failed slotId:%{public}d ret:%{public}d", slotId, ret);
+        return ret;
+    }
+    if (networkState == nullptr) {
+        TELEPHONY_LOGE("GetServiceCapability networkState is null slotId:%{public}d", slotId);
+        return TELEPHONY_ERR_LOCAL_PTR_NULL;
+    }
+    capability = networkState->GetServiceCapability();
+    return TELEPHONY_ERR_SUCCESS;
 }
 
 int32_t CoreManagerInner::GetCsRadioTech(int32_t slotId, int32_t &csRadioTech)

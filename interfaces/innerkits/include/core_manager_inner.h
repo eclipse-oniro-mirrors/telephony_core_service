@@ -216,6 +216,7 @@ public:
     /******************** telRilManager end *******************/
     /******************** networkSearchManager start *******************/
     int32_t GetPsRadioTech(int32_t slotId, int32_t &psRadioTech);
+    int32_t GetServiceCapability(int32_t slotId, NetworkState::ServiceCapability &capability);
     int32_t GetCsRadioTech(int32_t slotId, int32_t &csRadioTech);
     int32_t GetPsRegState(int32_t slotId);
     int32_t GetCsRegState(int32_t slotId);

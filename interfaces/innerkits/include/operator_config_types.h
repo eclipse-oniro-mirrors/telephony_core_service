@@ -136,6 +136,34 @@ constexpr const char *KEY_VOICE_MAIL_TAG_STRING = "voice_mail_tag_string";
 constexpr const char *KEY_VOICE_MAIL_EDIT_NOT_TO_SIM_BOOL = "voice_mail_edit_not_to_sim_bool";
 
 constexpr const char *KEY_NR_MODE_SUPPORTED_INT = "nr_mode_supported_int";
+/**
+ * Indicates whether the carrier supports NTN (satellite) capability.
+ */
+constexpr const char *KEY_NTN_SUPPORT_CAP_BOOL = "ntn_support_cap_bool";
+/**
+ * Indicates the carrier PLMN services list for NTN networks.
+ */
+constexpr const char *KEY_NTN_PLMN_SERVICES_LIST_STRING_ARRAY = "ntn_plmn_services_list_string_array";
+/**
+ * Indicates the NTN network type (0: unknown, 1: narrowband, 2: wideband).
+ */
+constexpr const char *KEY_NTN_NETWORK_TYPE_INT = "ntn_network_type_int";
+/**
+ * Indicates whether roaming to the NTN network is automatic or manual.
+ */
+constexpr const char *KEY_NTN_CONNECT_ROAMING_TYPE_INT = "ntn_connect_roaming_type_int";
+/**
+ * Indicates the NTN network drop delay in seconds.
+ */
+constexpr const char *KEY_NTN_NETWORK_DROP_DELAY_SEC_INT = "ntn_network_drop_delay_sec_int";
+/**
+ * Indicates the satellite data service mode.
+ */
+constexpr const char *KEY_NTN_DATA_MODE_STRING = "ntn_data_mode_string";
+/**
+ * Indicates the background data service policy for the satellite network.
+ */
+constexpr const char *KEY_NTN_DATA_BG_POLICY_STRING = "ntn_data_bg_policy_string";
 
 struct OperatorConfig : public Parcelable {
     std::map<std::u16string, std::u16string> configValue {};

@@ -325,6 +325,16 @@ void NetworkSearchState::SetCfgTechV2(RadioTech tech)
     }
 }
 
+void NetworkSearchState::SetNtnState(const NetworkState::AccessInfo &access,
+    const NetworkState::ServiceCapability &capability)
+{
+    std::unique_lock<ffrt::mutex> lock(mutex_);
+    if (networkState_ != nullptr) {
+        networkState_->SetAccessInfo(access);
+        networkState_->SetServiceCapability(capability);
+    }
+}
+
 void NetworkSearchState::SetNrState(NrState state)
 {
     std::unique_lock<ffrt::mutex> lock(mutex_);
@@ -418,6 +428,29 @@ void NetworkSearchState::NotifyPsRadioTechChange()
     }
 }
 
+void NetworkSearchState::NotifyNetworkCapabilityChanged()
+{
+    std::unique_lock<ffrt::mutex> lock(mutex_);
+    auto networkSearchManager = networkSearchManager_.lock();
+    if (networkSearchManager == nullptr) {
+        TELEPHONY_LOGE("NotifyNetworkCapabilityChanged NetworkSearchManager is null slotId:%{public}d", slotId_);
+        return;
+    }
+    if (networkState_ == nullptr || networkStateOld_ == nullptr) {
+        TELEPHONY_LOGE("NotifyNetworkCapabilityChanged networkState is null slotId:%{public}d", slotId_);
+        return;
+    }
+    if (processNetworkState_ || networkState_->IsNtn() != networkStateOld_->IsNtn()) {
+        TELEPHONY_LOGI("NotifyNtnSignalInfoRefresh slotId:%{public}d isNtn old:%{public}d new:%{public}d", slotId_,
+            static_cast<int32_t>(networkStateOld_->IsNtn()), static_cast<int32_t>(networkState_->IsNtn()));
+        networkSearchManager->NotifyNtnSignalInfoRefresh(slotId_);
+    }
+    if (processNetworkState_ ||
+        !(networkState_->GetServiceCapability() == networkStateOld_->GetServiceCapability())) {
+        networkSearchManager->NotifyNetworkCapabilityChanged(slotId_);
+    }
+}
+
 void NetworkSearchState::NotifyEmergencyChange()
 {
     std::unique_lock<ffrt::mutex> lock(mutex_);
@@ -475,7 +508,6 @@ void NetworkSearchState::NotifyImsStateChange(ImsServiceType imsSrvType, const I
 void NetworkSearchState::NotifyStateChange()
 {
     std::unique_lock<ffrt::mutex> lock(mutex_);
-    HILOG_COMM_INFO("NetworkSearchState::NotifyStateChange slotId:%{public}d", slotId_);
     if (networkState_ == nullptr) {
         TELEPHONY_LOGE("NotifyStateChange networkState_ is null slotId:%{public}d", slotId_);
         return;
@@ -509,6 +541,7 @@ void NetworkSearchState::NotifyStateChange()
         CsRadioTechChange();
 
         NotifyPsRadioTechChange();
+        NotifyNetworkCapabilityChanged();
         NotifyPsRegStatusChange();
         NotifyPsRoamingStatusChange();
         NotifyEmergencyChange();
@@ -523,8 +556,6 @@ void NetworkSearchState::NotifyStateChange()
         networkState_->Marshalling(data);
         networkStateOld_->ReadFromParcel(data);
     }
-    TELEPHONY_LOGI("NotifyStateChange finish slotId:%{public}d, regStatus:%{public}d, isSame:%{public}d",
-        slotId_, networkState_->GetRegStatus(), *networkState_ == *networkStateOld_);
     processNetworkState_ = false;
 }
 

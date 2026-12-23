@@ -259,6 +259,73 @@ pub enum CellInformationData {
     Wcdma(WcdmaCellInformation),
 }
 
+#[ani_rs::ani(path = "@ohos.telephony.radio.radio.AccessType")]
+#[repr(i32)]
+#[derive(Debug, Clone)]
+pub enum AccessType {
+    AccessTypeTerrestrial = 0,
+    AccessTypeNonTerrestrial = 1,
+}
+
+impl From<i32> for AccessType {
+    fn from(value: i32) -> Self {
+        match value {
+            1 => AccessType::AccessTypeNonTerrestrial,
+            _ => AccessType::AccessTypeTerrestrial,
+        }
+    }
+}
+
+#[ani_rs::ani(path = "@ohos.telephony.radio.radio.BandType")]
+#[repr(i32)]
+#[derive(Debug, Clone)]
+pub enum BandType {
+    Unknown = 0,
+    Narrowband = 1,
+    Wideband = 2,
+}
+
+impl From<i32> for BandType {
+    fn from(value: i32) -> Self {
+        match value {
+            1 => BandType::Narrowband,
+            2 => BandType::Wideband,
+            _ => BandType::Unknown,
+        }
+    }
+}
+
+#[ani_rs::ani(path = "@ohos.telephony.radio.radio.DataPolicy")]
+#[repr(i32)]
+#[derive(Debug, Clone)]
+pub enum DataPolicy {
+    DataPolicyUnknown = 0,
+    DataPolicyUnlimited = 1,
+    DataPolicyLimited = 2,
+}
+
+impl From<i32> for DataPolicy {
+    fn from(value: i32) -> Self {
+        match value {
+            1 => DataPolicy::DataPolicyUnlimited,
+            2 => DataPolicy::DataPolicyLimited,
+            _ => DataPolicy::DataPolicyUnknown,
+        }
+    }
+}
+
+#[ani_rs::ani(path = "@ohos.telephony.radio.radio.ServiceCapabilityInner")]
+#[derive(Debug, Clone)]
+pub struct ServiceCapability {
+    pub is_voice_supported: bool,
+    pub is_data_supported: bool,
+    pub is_sms_supported: bool,
+    pub is_video_supported: bool,
+    pub is_emergency_supported: bool,
+    pub is_mms_supported: bool,
+    pub data_policy: DataPolicy,
+}
+
 #[ani_rs::ani(path = "@ohos.telephony.radio.radio.NetworkStateInner")]
 #[derive(Debug, Clone)]
 pub struct NetworkState {
@@ -271,6 +338,9 @@ pub struct NetworkState {
     pub cfg_tech: RadioTechnology,
     pub nsa_state: NsaState,
     pub is_emergency: bool,
+    pub access_type: AccessType,
+    pub band_type: BandType,
+    pub service_capability: ServiceCapability,
 }
 
 #[ani_rs::ani(path = "@ohos.telephony.radio.radio.NetworkRadioTechInner")]

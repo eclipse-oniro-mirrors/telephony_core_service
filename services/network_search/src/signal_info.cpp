@@ -143,10 +143,7 @@ void SignalInfo::ProcessSignalIntensity(int32_t slotId, const Rssi *signalIntens
     if (!gsmUpdate || !cdmaUpdate || !lteUpdate || !wcdmaUpdate || !tdScdmaUpdate || !nrUpdate) {
         std::vector<sptr<SignalInformation>> signals;
         GetSignalInfoList(signals);
-        if (TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ != nullptr) {
-            TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_(slotId, signals);
-        }
-        DelayedSingleton<NetworkSearchNotify>::GetInstance()->NotifySignalInfoUpdated(slotId, signals);
+        PublishSignalInfo(slotId, signals);
         int level = 0;
         if (signals.size() != 0) {
             if (signals[0] == nullptr) {
@@ -188,6 +185,14 @@ void SignalInfo::GetSignalInfoList(std::vector<sptr<SignalInformation>> &signals
     if (gsmValid) {
         signals.emplace_back(cur_.gsm.NewInstance());
     }
+}
+
+void SignalInfo::PublishSignalInfo(int32_t slotId, std::vector<sptr<SignalInformation>> &signals)
+{
+    if (TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_ != nullptr) {
+        TELEPHONY_EXT_WRAPPER.sortSignalInfoListExt_(slotId, signals);
+    }
+    DelayedSingleton<NetworkSearchNotify>::GetInstance()->NotifySignalInfoUpdated(slotId, signals);
 }
 } // namespace Telephony
 } // namespace OHOS

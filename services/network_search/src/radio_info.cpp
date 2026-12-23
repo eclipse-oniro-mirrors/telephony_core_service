@@ -23,7 +23,7 @@
 
 namespace OHOS {
 namespace Telephony {
-const int32_t INVALID_SLOT_ID = -1;
+constexpr int32_t INVALID_SLOT_ID = -1;
 
 RadioInfo::RadioInfo(std::weak_ptr<NetworkSearchManager> networkSearchManager, int32_t slotId)
     : networkSearchManager_(networkSearchManager), slotId_(slotId)

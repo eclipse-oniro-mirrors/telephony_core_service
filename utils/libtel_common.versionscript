@@ -37,6 +37,7 @@
       "OHOS::Telephony::GetCellularDataFlow(int)";
       "OHOS::Telephony::GetLockReason(int)";
       "OHOS::Telephony::GetSimState(int)";
+      "OHOS::Telephony::IsSatelliteSupported()";
       OHOS::Telephony::Base64*;
     };
   local:

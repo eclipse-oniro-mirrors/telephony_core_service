@@ -23,6 +23,41 @@ namespace OHOS {
 namespace Telephony {
 class NetworkState : public Parcelable {
 public:
+    /**
+     * @brief Access information of the registered network. It is used for display indication only and
+     * must not be used for service capability decisions.
+     */
+    struct AccessInfo {
+        AccessType accessType = AccessType::ACCESS_TYPE_TERRESTRIAL;
+        BandType bandType = BandType::Unknown;
+
+        bool operator==(const AccessInfo &other) const
+        {
+            return accessType == other.accessType && bandType == other.bandType;
+        }
+    };
+
+    /**
+     * @brief Service capability of the registered network. It is the only basis for service decisions.
+     */
+    struct ServiceCapability {
+        bool isVoiceSupported = false;
+        bool isDataSupported = false;
+        bool isSmsSupported = false;
+        bool isVideoSupported = false;
+        bool isEmergencySupported = false;
+        bool isMmsSupported = false;
+        DataPolicy dataPolicy = DataPolicy::DATA_POLICY_UNKNOWN;
+
+        bool operator==(const ServiceCapability &other) const
+        {
+            return isVoiceSupported == other.isVoiceSupported && isDataSupported == other.isDataSupported &&
+                isSmsSupported == other.isSmsSupported && isVideoSupported == other.isVideoSupported &&
+                isEmergencySupported == other.isEmergencySupported && isMmsSupported == other.isMmsSupported &&
+                dataPolicy == other.dataPolicy;
+        }
+    };
+
     NetworkState();
     virtual ~NetworkState() = default;
     void Init();
@@ -133,12 +168,39 @@ public:
      * @return Returns last access technology.
      */
     RadioTech GetLastCfgTechV2() const;
+    /*
+     * Obtains the access information of the currently registered network.
+     * @return Returns the access information.
+     */
+    const AccessInfo &GetAccessInfo() const;
+    /*
+     * Sets the access information of the currently registered network.
+     */
+    void SetAccessInfo(const AccessInfo &info);
+    /*
+     * Checks whether the currently registered network is a satellite (NTN) network.
+     * @return Returns true if the access type is satellite.
+     */
+    bool IsNtn() const;
+    /*
+     * Obtains the service capability of the currently registered network.
+     * @return Returns the service capability.
+     */
+    const ServiceCapability &GetServiceCapability() const;
+    /*
+     * Sets the service capability of the currently registered network.
+     */
+    void SetServiceCapability(const ServiceCapability &capability);
 
 private:
     bool ReadParcelString(Parcel &parcel);
     bool ReadParcelInt(Parcel &parcel);
+    bool ReadParcelAccess(Parcel &parcel);
+    bool ReadParcelCapability(Parcel &parcel);
     bool MarshallingString(Parcel &parcel) const;
     bool MarshallingInt(Parcel &parcel) const;
+    bool MarshallingAccess(Parcel &parcel) const;
+    bool MarshallingCapability(Parcel &parcel) const;
     inline bool ReadParcelToRegServiceState(Parcel &parcel, RegServiceState &regServiceState);
     inline bool ReadParcelToNrState(Parcel &parcel, NrState &nrState);
     inline bool ReadParcelToRadioTech(Parcel &parcel, RadioTech &tech);
@@ -163,6 +225,8 @@ private:
     RadioTech lastCfgTechV2_;
     RadioTech csRadioTechV2_;
     RadioTech cfgTechV2_;
+    AccessInfo accessInfo_;
+    ServiceCapability serviceCapability_;
 };
 
 inline bool NetworkState::ReadParcelToRegServiceState(Parcel &parcel, RegServiceState &regServiceState)

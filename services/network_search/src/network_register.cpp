@@ -15,19 +15,25 @@
 
 #include "network_register.h"
 
+#include <algorithm>
 #include <cinttypes>
 
+#include "core_manager_inner.h"
 #include "core_service_hisysevent.h"
 #include "enum_convert.h"
 #include "i_network_search_callback.h"
 #include "network_search_manager.h"
+#include "operator_config_types.h"
 #include "parameter.h"
+#include "parameters.h"
 #include "resource_utils.h"
 #include "string_ex.h"
 #include "tel_ril_modem_parcel.h"
+#include "telephony_common_utils.h"
 #include "telephony_errors.h"
 #include "telephony_ext_wrapper.h"
 #include "telephony_log_wrapper.h"
+#include "telephony_types.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -41,6 +47,9 @@ constexpr int32_t SYS_PARAMETER_SIZE = 256;
 constexpr int32_t MAX_SIZE = 100;
 constexpr int32_t CS_TYPE = 0;
 constexpr int32_t IMS_TYPE = 1;
+constexpr size_t MIN_NTN_PLMN_LEN = 5;
+constexpr size_t MAX_NTN_PLMN_LEN = 6;
+constexpr const char *TEL_SATELLITE_SUPPORT_TYPE = "const.telephony.satellite.support_type";
 const std::map<int32_t, std::string> rilRegisterStateMap = {
     { static_cast<int32_t>(TelephonyRilRegisterState::REG_STATE_NOT_REG), "REG_STATE_NOT_REG" },
     { static_cast<int32_t>(TelephonyRilRegisterState::REG_STATE_HOME_ONLY), "REG_STATE_HOME_ONLY" },
@@ -56,6 +65,138 @@ NetworkRegister::NetworkRegister(std::shared_ptr<NetworkSearchState> networkSear
     : networkSearchState_(networkSearchState), networkSearchManager_(networkSearchManager), slotId_(slotId)
 {
     ResourceUtils::Get().GetBooleanValueByName(ResourceUtils::IS_CS_CAPABLE, isCsCapable_);
+}
+
+bool NetworkRegister::IsValidNtnPlmn(const std::string &plmn) const
+{
+    return plmn.size() >= MIN_NTN_PLMN_LEN && plmn.size() <= MAX_NTN_PLMN_LEN &&
+        std::all_of(plmn.begin(), plmn.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+bool NetworkRegister::IsNtnSupported() const
+{
+    return IsSatelliteSupported() &&
+        (OHOS::system::GetUintParameter<uint32_t>(TEL_SATELLITE_SUPPORT_TYPE, SAT_TYPE_NOSUPPORT) & SAT_LTE_NTN);
+}
+
+bool NetworkRegister::IsNtnSupportedByOperator(const OperatorConfig &config) const
+{
+    auto it = config.boolValue.find(KEY_NTN_SUPPORT_CAP_BOOL);
+    return it != config.boolValue.end() && it->second;
+}
+
+BandType NetworkRegister::GetBandType(const OperatorConfig &config) const
+{
+    auto it = config.intValue.find(KEY_NTN_NETWORK_TYPE_INT);
+    if (it == config.intValue.end()) {
+        return BandType::Unknown;
+    }
+    switch (it->second) {
+        case static_cast<int32_t>(BandType::Narrowband):
+            return BandType::Narrowband;
+        case static_cast<int32_t>(BandType::Wideband):
+            return BandType::Wideband;
+        default:
+            return BandType::Unknown;
+    }
+}
+
+DataPolicy NetworkRegister::GetDataPolicy(const OperatorConfig &config) const
+{
+    auto it = config.stringValue.find(KEY_NTN_DATA_MODE_STRING);
+    if (it == config.stringValue.end()) {
+        return DataPolicy::DATA_POLICY_UNKNOWN;
+    }
+    if (it->second == "unlimited") {
+        return DataPolicy::DATA_POLICY_UNLIMITED;
+    }
+    if (it->second == "limited") {
+        return DataPolicy::DATA_POLICY_LIMITED;
+    }
+    return DataPolicy::DATA_POLICY_UNKNOWN;
+}
+
+void NetworkRegister::SetNtnServiceBit(const std::string &token,
+    NetworkState::ServiceCapability &capability) const
+{
+    using ServiceBit = bool NetworkState::ServiceCapability::*;
+    static constexpr ServiceBit SERVICE_BITS[] = {
+        nullptr,
+        &NetworkState::ServiceCapability::isVoiceSupported,
+        &NetworkState::ServiceCapability::isDataSupported,
+        &NetworkState::ServiceCapability::isSmsSupported,
+        &NetworkState::ServiceCapability::isVideoSupported,
+        &NetworkState::ServiceCapability::isEmergencySupported,
+        &NetworkState::ServiceCapability::isMmsSupported,
+    };
+    int32_t index = 0;
+    if (!StrToInt(token, index) || index < 1 ||
+        index >= static_cast<int32_t>(sizeof(SERVICE_BITS) / sizeof(SERVICE_BITS[0]))) {
+        return;
+    }
+    capability.*SERVICE_BITS[index] = true;
+}
+
+bool NetworkRegister::MatchNtnPlmn(const std::string &entry, const std::string &plmn,
+    NetworkState::ServiceCapability &capability) const
+{
+    auto pos = entry.find(':');
+    std::string entryPlmn = (pos == std::string::npos) ? entry : entry.substr(0, pos);
+    if (!IsValidNtnPlmn(entryPlmn) || entryPlmn != plmn) {
+        return false;
+    }
+    if (pos == std::string::npos) {
+        return true;
+    }
+    std::vector<std::string> tokens;
+    SplitStr(entry.substr(pos + 1), ",", tokens);
+    for (const auto &token : tokens) {
+        SetNtnServiceBit(token, capability);
+    }
+    return true;
+}
+
+void NetworkRegister::UpdateNtnState()
+{
+    if (networkSearchState_ == nullptr) {
+        return;
+    }
+    NetworkState::AccessInfo access;
+    NetworkState::ServiceCapability capability;
+    OperatorConfig config;
+    auto networkState = networkSearchState_->GetNetworkStatus();
+    if (CoreManagerInner::GetInstance().GetOperatorConfigs(slotId_, config) != TELEPHONY_SUCCESS ||
+        !IsNtnSupported() || !IsNtnSupportedByOperator(config) || networkState == nullptr ||
+        networkState->GetRegStatus() != RegServiceState::REG_STATE_IN_SERVICE) {
+        networkSearchState_->SetNtnState(access, capability);
+        return;
+    }
+    std::string plmn = networkState->GetPlmnNumeric();
+    if (plmn.empty()) {
+        TELEPHONY_LOGI("UpdateNtnState slotId:%{public}d plmn is empty, clear state", slotId_);
+        networkSearchState_->SetNtnState(access, capability);
+        return;
+    }
+    auto plmnServicesIt = config.stringArrayValue.find(KEY_NTN_PLMN_SERVICES_LIST_STRING_ARRAY);
+    if (plmnServicesIt != config.stringArrayValue.end()) {
+        for (const auto &entry : plmnServicesIt->second) {
+            if (MatchNtnPlmn(entry, plmn, capability)) {
+                access.accessType = AccessType::ACCESS_TYPE_NON_TERRESTRIAL;
+                access.bandType = GetBandType(config);
+                capability.dataPolicy = GetDataPolicy(config);
+                break;
+            }
+        }
+    }
+    TELEPHONY_LOGI("UpdateNtnState slotId:%{public}d accessType:%{public}d bandType:%{public}d "
+        "isVoiceSupported:%{public}d isDataSupported:%{public}d isSmsSupported:%{public}d "
+        "isVideoSupported:%{public}d isEmergencySupported:%{public}d isMmsSupported:%{public}d "
+        "dataPolicy:%{public}d", slotId_, static_cast<int32_t>(access.accessType),
+        static_cast<int32_t>(access.bandType), static_cast<int32_t>(capability.isVoiceSupported),
+        static_cast<int32_t>(capability.isDataSupported), static_cast<int32_t>(capability.isSmsSupported),
+        static_cast<int32_t>(capability.isVideoSupported), static_cast<int32_t>(capability.isEmergencySupported),
+        static_cast<int32_t>(capability.isMmsSupported), static_cast<int32_t>(capability.dataPolicy));
+    networkSearchState_->SetNtnState(access, capability);
 }
 
 void NetworkRegister::InitNrConversionConfig()

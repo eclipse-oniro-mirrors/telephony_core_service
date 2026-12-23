@@ -21,13 +21,14 @@
 #include <string>
 
 #include "ipc_skeleton.h"
+#include "parameters.h"
 #include "telephony_log_wrapper.h"
 #include "telephony_permission.h"
+#include "telephony_types.h"
 
 namespace OHOS {
 namespace Telephony {
 constexpr uint32_t INPUT_VALUE_LENGTH = 10;
-
 template<typename T>
 bool ConvertStrToNum(const std::string &str, T &value, uint8_t base)
 {
@@ -96,6 +97,11 @@ bool IsValidHexValue(const std::string &inputValue)
 int32_t GetTokenID()
 {
     return static_cast<int32_t>(IPCSkeleton::GetCallingTokenID());
+}
+
+bool IsSatelliteSupported()
+{
+    return OHOS::system::GetIntParameter<int32_t>(TEL_SATELLITE_SUPPORTED, SAT_NOT_SUPPORTED) == SAT_SUPPORTED;
 }
 } // namespace Telephony
 } // namespace OHOS

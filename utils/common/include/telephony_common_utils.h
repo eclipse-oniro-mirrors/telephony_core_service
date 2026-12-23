@@ -71,6 +71,14 @@ bool IsValidHexValue(const std::string &inputValue);
  * @return Return token id of the caller.
  */
 int32_t GetTokenID();
+
+/**
+ * @brief Indicates whether the product supports satellite capability.
+ *
+ * @return Return {@code true} if the product satellite parameter is enabled,
+ *         return {@code false} otherwise.
+ */
+bool IsSatelliteSupported();
 } // namespace Telephony
 } // namespace OHOS
 #endif // TELEPHONY_COMMON_UTILS_H

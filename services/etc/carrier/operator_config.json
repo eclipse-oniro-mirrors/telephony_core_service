@@ -23,5 +23,9 @@
     "uplink_bandwidth_nr_nsa_use_lte_value_bool": false,
     "bandwidth_string_array": [],
     "single_pdp_radio_type_int_array": [ 2, 7 ],
-    "video_call_waiting_on_bool": false
+    "video_call_waiting_on_bool": false,
+    "ntn_support_cap_bool": false,
+    "ntn_plmn_services_list_string_array": [],
+    "ntn_network_drop_delay_sec_int": 100,
+    "ntn_network_type_int": 0
 }

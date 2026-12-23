@@ -35,6 +35,17 @@ impl From<ffi::NetworkStateAni> for bridge::NetworkState {
             cfg_tech: bridge::RadioTechnology::from(value.cfg_tech),
             nsa_state: bridge::NsaState::from(value.nsa_state),
             is_emergency: value.is_emergency,
+            access_type: bridge::AccessType::from(value.access_type),
+            band_type: bridge::BandType::from(value.band_type),
+            service_capability: bridge::ServiceCapability {
+                is_voice_supported: value.is_voice_supported,
+                is_data_supported: value.is_data_supported,
+                is_sms_supported: value.is_sms_supported,
+                is_video_supported: value.is_video_supported,
+                is_emergency_supported: value.is_emergency_supported,
+                is_mms_supported: value.is_mms_supported,
+                data_policy: bridge::DataPolicy::from(value.data_policy),
+            },
         }
     }
 }
@@ -51,6 +62,15 @@ impl NetworkStateAni {
             cfg_tech: 0,
             nsa_state: 1,
             is_emergency: false,
+            access_type: 0,
+            band_type: 0,
+            is_voice_supported: false,
+            is_data_supported: false,
+            is_sms_supported: false,
+            is_video_supported: false,
+            is_emergency_supported: false,
+            is_mms_supported: false,
+            data_policy: 0,
         }
     }
 }
@@ -72,6 +92,15 @@ pub mod ffi {
         pub cfg_tech: i32,
         pub nsa_state: i32,
         pub is_emergency: bool,
+        pub access_type: i32,
+        pub band_type: i32,
+        pub is_voice_supported: bool,
+        pub is_data_supported: bool,
+        pub is_sms_supported: bool,
+        pub is_video_supported: bool,
+        pub is_emergency_supported: bool,
+        pub is_mms_supported: bool,
+        pub data_policy: i32,
     }
 
     struct NetworkInformationAni {

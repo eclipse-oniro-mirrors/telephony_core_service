@@ -37,6 +37,7 @@ public:
     static constexpr int32_t WCDMA_SIGNAL_THRESHOLD_4BAR[] = {-113, -105, -99, -93, -87};
     static constexpr int32_t TD_SCDMA_SIGNAL_THRESHOLD_4BAR[] = {-112, -105, -99, -93, -87};
     static constexpr int32_t NR_SIGNAL_THRESHOLD_4BAR[] = {-121, -115, -109, -103, -97};
+    static constexpr int32_t NTN_SIGNAL_THRESHOLD_3BAR[] = {-140, -130, -120, -110};
 
 public:
     virtual SignalInformation::NetworkType GetNetworkType() const = 0;
