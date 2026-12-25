@@ -1973,6 +1973,7 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo, Function | MediumTest | L
     EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
 }
  
+ 
 HWTEST_F(NetworkSearchBranchTest, Telephony_RadioInfo, Function | MediumTest | Level1)
 {
     auto telRilManager = std::make_shared<TelRilManager>();
