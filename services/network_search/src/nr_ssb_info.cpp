@@ -66,8 +66,11 @@ bool NrSsbInfo::UpdateNrSsbIdInfo(int32_t slotId, std::shared_ptr<NrCellSsbIds> 
         TELEPHONY_LOGE("nrCellSsbIds or nrCellSsbIdsInfo_ is nullptr");
         return false;
     }
-    if (nrCellSsbIds->nbCellCount > NrSsbInformation::MAX_NBCELL_COUNT) {
-        TELEPHONY_LOGE("nbCellCount:%{public}d > MAX_NBCELL_COUNT", nrCellSsbIds->nbCellCount);
+    if (nrCellSsbIds->nbCellCount < 0 ||
+        nrCellSsbIds->nbCellCount > NrSsbInformation::MAX_NBCELL_COUNT ||
+        nrCellSsbIds->nbCellCount > static_cast<int32_t>(nrCellSsbIds->nbCellSsbList.size())) {
+        TELEPHONY_LOGE("invalid nbCellCount:%{public}d listSize:%{public}zu",
+            nrCellSsbIds->nbCellCount, nrCellSsbIds->nbCellSsbList.size());
         return false;
     }
     nrCellSsbIdsInfo_->arfcn = nrCellSsbIds->arfcn;
