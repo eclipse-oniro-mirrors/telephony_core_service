@@ -67,11 +67,15 @@ bool NrSsbInfo::UpdateNrSsbIdInfo(int32_t slotId, std::shared_ptr<NrCellSsbIds> 
         return false;
     }
     if (nrCellSsbIds->nbCellCount < 0 ||
-        nrCellSsbIds->nbCellCount > NrSsbInformation::MAX_NBCELL_COUNT ||
-        nrCellSsbIds->nbCellCount > static_cast<int32_t>(nrCellSsbIds->nbCellSsbList.size())) {
-        TELEPHONY_LOGE("invalid nbCellCount:%{public}d listSize:%{public}zu",
-            nrCellSsbIds->nbCellCount, nrCellSsbIds->nbCellSsbList.size());
+        nrCellSsbIds->nbCellCount > NrSsbInformation::MAX_NBCELL_COUNT) {
+        TELEPHONY_LOGE("invalid nbCellCount:%{public}d", nrCellSsbIds->nbCellCount);
         return false;
+    }
+    int32_t validNbCellCount = nrCellSsbIds->nbCellCount;
+    if (validNbCellCount > static_cast<int32_t>(nrCellSsbIds->nbCellSsbList.size())) {
+        TELEPHONY_LOGE("nbCellCount:%{public}d > listSize:%{public}zu, use listSize",
+            validNbCellCount, nrCellSsbIds->nbCellSsbList.size());
+        validNbCellCount = static_cast<int32_t>(nrCellSsbIds->nbCellSsbList.size());
     }
     nrCellSsbIdsInfo_->arfcn = nrCellSsbIds->arfcn;
     nrCellSsbIdsInfo_->cid = nrCellSsbIds->cid;
@@ -79,7 +83,7 @@ bool NrSsbInfo::UpdateNrSsbIdInfo(int32_t slotId, std::shared_ptr<NrCellSsbIds> 
     nrCellSsbIdsInfo_->rsrp = nrCellSsbIds->rsrp;
     nrCellSsbIdsInfo_->sinr = nrCellSsbIds->sinr;
     nrCellSsbIdsInfo_->timeAdvance = nrCellSsbIds->timeAdvance;
-    nrCellSsbIdsInfo_->nbCellCount = nrCellSsbIds->nbCellCount;
+    nrCellSsbIdsInfo_->nbCellCount = validNbCellCount;
     nrCellSsbIdsInfo_->sCellSsbList.clear();
     nrCellSsbIdsInfo_->nbCellSsbList.clear();
     for (const auto &info : nrCellSsbIds->sCellSsbList) {
@@ -88,7 +92,7 @@ bool NrSsbInfo::UpdateNrSsbIdInfo(int32_t slotId, std::shared_ptr<NrCellSsbIds> 
         ssbInfo.rsrp = info.rsrp;
         nrCellSsbIdsInfo_->sCellSsbList.push_back(ssbInfo);
     }
-    for (int32_t i = 0; i < nrCellSsbIds->nbCellCount; i++) {
+    for (int32_t i = 0; i < validNbCellCount; i++) {
         NeighboringCellSsbInformation neighboringCellSsbInfo;
         neighboringCellSsbInfo.pci = nrCellSsbIds->nbCellSsbList[i].pci;
         neighboringCellSsbInfo.arfcn = nrCellSsbIds->nbCellSsbList[i].arfcn;

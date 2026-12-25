@@ -1973,12 +1973,13 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo, Function | MediumTest | L
     EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
 }
  
- HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo_NbCellCountInvalid, Function | MediumTest | Level1)
+HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo_NbCellCountInvalid, Function | MediumTest | Level1)
 {
     auto telRilManager = std::make_shared<TelRilManager>();
     auto simManager = std::make_shared<SimManager>(telRilManager);
     auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
     auto nrSsbInfo = std::make_shared<NrSsbInfo>(networkSearchManager, SLOT_ID_0);
+    constexpr int32_t maxNbCellCount = NrSsbInformation::MAX_NBCELL_COUNT;
 
     std::shared_ptr<NrCellSsbIds> nrCellSsbIds = std::make_shared<NrCellSsbIds>();
     nrCellSsbIds->nbCellCount = -1;
@@ -1986,14 +1987,26 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo, Function | MediumTest | L
 
     nrCellSsbIds->nbCellCount = 1;
     nrCellSsbIds->nbCellSsbList.clear();
-    EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, 0);
+    EXPECT_TRUE(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.empty());
 
     nrCellSsbIds->nbCellCount = 2;
     nrCellSsbIds->nbCellSsbList.emplace_back();
-    EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    nrCellSsbIds->nbCellSsbList[0].pci = 21;
+    nrCellSsbIds->nbCellSsbList[0].arfcn = 22;
+    nrCellSsbIds->nbCellSsbList[0].rsrp = -81;
+    nrCellSsbIds->nbCellSsbList[0].sinr = 11;
+    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, 1);
+    ASSERT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.size(), 1);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].pci, 21);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].arfcn, 22);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].rsrp, -81);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].sinr, 11);
 
-    nrCellSsbIds->nbCellCount = NrSsbInformation::MAX_NBCELL_COUNT + 1;
-    nrCellSsbIds->nbCellSsbList.resize(NrSsbInformation::MAX_NBCELL_COUNT + 1);
+    nrCellSsbIds->nbCellCount = maxNbCellCount + 1;
+    nrCellSsbIds->nbCellSsbList.resize(maxNbCellCount + 1);
     EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
 }
  
