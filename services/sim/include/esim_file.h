@@ -55,6 +55,7 @@ constexpr static const int32_t WAIT_TIME_LONG_SECOND_FOR_ESIM = 20;
 constexpr static const int32_t WAIT_TIME_SHORT_SECOND_FOR_ESIM = 5;
 constexpr static const int32_t WAIT_TIME_OPEN_CHANNEL_FOR_ESIM = 8;
 constexpr static const int32_t WAIT_TIME_CLOSE_CHANNEL_FOR_ESIM = 4;
+constexpr static const int32_t DELAY_NOTIFY_CHANNEL_INVALID_MS = 2000;
 constexpr static const int32_t SW1_MORE_RESPONSE = 0x61;
 constexpr static const int32_t INS_GET_MORE_RESPONSE = 0xC0;
 constexpr static const int32_t SW1_VALUE_90 = 0x90;
@@ -68,6 +69,8 @@ constexpr static const uint32_t RESPONS_DATA_NOT_FINISH = 1;
 constexpr static const uint32_t RESPONS_DATA_ERROR = 2;
 constexpr static const uint32_t GET_BPP_LOAD_ERROR_LENGTH = 2;
 constexpr static const uint32_t CONTRACT_INFO_CONTENT_IDX = 18;
+constexpr static const int32_t MAX_ESIM_APDU_RETRY = 3;
+constexpr static const int32_t ESIM_ERR_MODEMID_NOT_MATCH = 51;
 
 class EsimFile : public AppExecFwk::EventHandler {
 public:
@@ -119,6 +122,8 @@ private:
     bool IsLogicChannelOpen(const SimMessage msgType);
     void ProcessEsimOpenChannel(const std::u16string &aid, const SimMessage msgType);
     bool ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer &event);
+    bool HandleEsimOpenChannelFail(const AppExecFwk::InnerEvent::Pointer &event);
+    void NotifyOpenChannelReady();
     void ProcessEsimCloseChannel(const SimMessage msgType);
     bool ProcessEsimCloseChannelDone(const AppExecFwk::InnerEvent::Pointer &event);
     ResultInnerCode ObtainChannelSuccessExclusive(const SimMessage msgType);
@@ -238,8 +243,12 @@ private:
     struct CarrierIdentifier CarrierIdentifiers(const std::vector<uint8_t> &mccMncData, int mccMncLen,
         const std::u16string &gid1, const std::u16string &gid2);
     struct CarrierIdentifier BuildCarrierIdentifiers(const std::shared_ptr<Asn1Node> &root);
+    void NotifyChannelInvalid(bool needRetry = true);
+    void InitApduResponseIds();
+    bool IsRilErrorNeedRetry(const std::shared_ptr<IccFromRilMsg> &rcvMsg);
 private:
     std::map<int32_t, FileProcessFunc> memberFuncMap_;
+    std::set<uint32_t> apduResponseIds_;
     std::atomic_int nextSerialId_ = 0;
     std::atomic<int32_t> currentChannelId_ = -1;
     int32_t slotId_ = 0;
@@ -386,6 +395,11 @@ private:
     bool isGetContractInfoReady_ = false;
 
     ffrt::mutex currentChannelIdOccupiedMutex_;
+
+    std::atomic<bool> needProcessRetry_ {false};
+    std::atomic<bool> needRetryNotClearChannel_ {false};
+    std::atomic<int32_t> esimRetryCnt_ {0};
+    std::atomic<bool> openChannelErrRetryable_ {false};
 };
 } // namespace Telephony
 } // namespace OHOS
