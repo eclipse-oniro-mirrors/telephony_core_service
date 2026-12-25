@@ -243,6 +243,7 @@ private:
     struct CarrierIdentifier CarrierIdentifiers(const std::vector<uint8_t> &mccMncData, int mccMncLen,
         const std::u16string &gid1, const std::u16string &gid2);
     struct CarrierIdentifier BuildCarrierIdentifiers(const std::shared_ptr<Asn1Node> &root);
+    void ResetChannelForRetry();
     void NotifyChannelInvalid(bool needRetry = true);
     void InitApduResponseIds();
     bool IsRilErrorNeedRetry(const std::shared_ptr<IccFromRilMsg> &rcvMsg);
