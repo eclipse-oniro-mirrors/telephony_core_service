@@ -54,6 +54,7 @@ EsimFile::EsimFile(std::shared_ptr<ITelRilManager> telRilManager, int32_t slotId
     currentChannelId_ = 0;
     InitMemberFunc();
     InitChanneMemberFunc();
+    InitApduResponseIds();
     TELEPHONY_LOGI("esimFile init end");
 }
 
@@ -81,22 +82,42 @@ ResultInnerCode EsimFile::ObtainChannelSuccessExclusive(const SimMessage msgType
     // The channel is in use.
     if (IsLogicChannelOpen(msgType)) {
         TELEPHONY_LOGE("The channel is in use");
-        return ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_IN_USE;
+        return needRetryNotClearChannel_.load() ?
+            ResultInnerCode::RESULT_EUICC_CARD_OK : ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_IN_USE;
     }
-    openChannelReady_ = false;
-    ProcessEsimOpenChannel(aid, msgType);
-    std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
-    if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_OPEN_CHANNEL_FOR_ESIM),
-        [this, msgType] { return openChannelReady_; })) {
-        TELEPHONY_LOGE("wait cv failed!");
+    for (int32_t retryCnt = 0; retryCnt < MAX_ESIM_APDU_RETRY; retryCnt++) {
+        if (retryCnt > 0) {
+            TELEPHONY_LOGW("retry to open channel, cnt:%{public}d, msgType:%{public}d",
+                retryCnt, static_cast<int32_t>(msgType));
+            ResetChannelForRetry();
+        }
+        RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
+        {
+            std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
+            openChannelReady_ = false;
+            openChannelErrRetryable_ = false;
+        }
+        ProcessEsimOpenChannel(aid, msgType);
+        {
+            std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
+            if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_OPEN_CHANNEL_FOR_ESIM),
+                [this] { return openChannelReady_ || openChannelErrRetryable_.load(); })) {
+                TELEPHONY_LOGE("wait cv failed!");
+            }
+        }
+
+        bool isOpenChannelSuccess = IsLogicChannelOpen(msgType);
+        if (isOpenChannelSuccess) {
+            RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
+            aidStr_ = aid;
+            return ResultInnerCode::RESULT_EUICC_CARD_OK;
+        }
+        if (!openChannelErrRetryable_.load()) {
+            break;
+        }
     }
 
-    bool isOpenChannelSuccess = IsLogicChannelOpen(msgType);
-    if (isOpenChannelSuccess) {
-        aidStr_ = aid;
-        return ResultInnerCode::RESULT_EUICC_CARD_OK;
-    }
-
+    RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
     TELEPHONY_LOGE("failed to open the channel");
     return ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_OPEN_FAILED;
 }
@@ -113,15 +134,32 @@ ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16st
     }
 
     if (!IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE)) {
-        openChannelReady_ = false;
-        ProcessEsimOpenChannel(aid, MSG_ESIM_OPEN_CHANNEL_DONE);
-        std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
-        if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_SHORT_SECOND_FOR_ESIM),
-            [this]() { return openChannelReady_; })) {
-            TELEPHONY_LOGE("wait cv failed!");
+        for (int32_t retryCnt = 0; retryCnt <= MAX_ESIM_APDU_RETRY; retryCnt++) {
+            if (retryCnt > 0) {
+                TELEPHONY_LOGW("retry to open channel, cnt:%{public}d", retryCnt);
+                ResetChannelForRetry();
+            }
+            RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
+            {
+                std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
+                openChannelReady_ = false;
+                openChannelErrRetryable_ = false;
+            }
+            ProcessEsimOpenChannel(aid, MSG_ESIM_OPEN_CHANNEL_DONE);
+            {
+                std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
+                if (!openChannelCv_.wait_for(lck, std::chrono::seconds(WAIT_TIME_SHORT_SECOND_FOR_ESIM),
+                    [this]() { return openChannelReady_ || openChannelErrRetryable_.load(); })) {
+                    TELEPHONY_LOGE("wait cv failed!");
+                }
+            }
+            if (IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE) || !openChannelErrRetryable_.load()) {
+                break;
+            }
         }
     }
 
+    RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
     bool isOpenChannelSuccess = IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE);
     if (isOpenChannelSuccess) {
         aidStr_ = aid;
@@ -151,6 +189,52 @@ void EsimFile::SyncCloseChannel(const SimMessage msgType)
     }
     currentChannelId_ = 0;
     aidStr_ = u"";
+}
+
+void EsimFile::ResetChannelForRetry()
+{
+    if (needRetryNotClearChannel_) {
+        TELEPHONY_LOGI("not clear channel");
+        return;
+    }
+    std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+    auto channel = std::find(openedChannel_.begin(), openedChannel_.end(), currentChannelId_);
+    if (channel != openedChannel_.end()) {
+        openedChannel_.erase(channel);
+    }
+    currentChannelId_ = 0;
+    aidStr_ = u"";
+}
+
+void EsimFile::NotifyChannelInvalid(bool needRetry)
+{
+    needProcessRetry_ = needRetry;
+    getEidCv_.notify_one();
+    allProfileInfoCv_.notify_one();
+    euiccInfo1Cv_.notify_one();
+    disableProfileCv_.notify_one();
+    smdsAddressCv_.notify_one();
+    rulesAuthTableCv_.notify_one();
+    euiccChallengeCv_.notify_one();
+    obtainDefaultSmdpAddressCv_.notify_one();
+    cancelSessionCv_.notify_one();
+    obtainProfileCv_.notify_one();
+    resetMemoryCv_.notify_one();
+    setDefaultSmdpAddressCv_.notify_one();
+    sendApduDataCv_.notify_one();
+    prepareDownloadCv_.notify_one();
+    loadBppCv_.notify_one();
+    listNotificationsCv_.notify_one();
+    retrieveNotificationListCv_.notify_one();
+    retrieveNotificationCv_.notify_one();
+    removeNotificationCv_.notify_one();
+    deleteProfileCv_.notify_one();
+    switchToProfileCv_.notify_one();
+    setNicknameCv_.notify_one();
+    euiccInfo2Cv_.notify_one();
+    authenticateServerCv_.notify_one();
+    getContractInfoCv_.notify_one();
+    closeChannelCv_.notify_one();
 }
 
 std::string EsimFile::ObtainEid()
@@ -387,6 +471,33 @@ void EsimFile::ProcessEsimOpenChannel(const std::u16string &aid, const SimMessag
     }
 }
 
+bool EsimFile::HandleEsimOpenChannelFail(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    auto errPtr = event->GetSharedObject<RadioResponseInfo>();
+    if (errPtr == nullptr) {
+        TELEPHONY_LOGE("open logical channel fd is nullptr!");
+        return false;
+    }
+    int32_t error = static_cast<int32_t>(errPtr->error);
+    bool retryable = (error == ESIM_ERR_MODEMID_NOT_MATCH);
+    TELEPHONY_LOGE("open logical channel fail, error:%{public}d, serial:%{public}d, retryable:%{public}d",
+        error, errPtr->serial, static_cast<int32_t>(retryable));
+    if (retryable) {
+        RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
+        SendEvent(MSG_ESIM_OPEN_CHANNEL_RETRY, 0, DELAY_NOTIFY_CHANNEL_INVALID_MS);
+    } else {
+        NotifyOpenChannelReady();
+    }
+    return false;
+}
+ 
+void EsimFile::NotifyOpenChannelReady()
+{
+    std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+    openChannelReady_ = true;
+    openChannelCv_.notify_all();
+}
+
 bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
@@ -395,14 +506,11 @@ bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer 
     }
     auto resultPtr = event->GetSharedObject<OpenLogicalChannelResponse>();
     if (resultPtr == nullptr) {
-        TELEPHONY_LOGE("open logical channel fd is nullptr!");
-        return false;
+        return HandleEsimOpenChannelFail(event);
     }
     if (resultPtr->channelId <= 0) {
         TELEPHONY_LOGE("channelId is invalid!");
-        std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
-        openChannelReady_ = true;
-        openChannelCv_.notify_all();
+        NotifyOpenChannelReady();
         return false;
     }
 
@@ -417,14 +525,10 @@ bool EsimFile::ProcessEsimOpenChannelDone(const AppExecFwk::InnerEvent::Pointer 
         // caller exits waiting, thus lock is obtained and the channel needs released
         ProcessEsimCloseSpareChannel();
         occupyChannelMutex_.unlock();
-        std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
-        openChannelReady_ = true;
-        openChannelCv_.notify_all();
+        NotifyOpenChannelReady();
         return false;
     }
-    std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
-    openChannelReady_ = true;
-    openChannelCv_.notify_all();
+    NotifyOpenChannelReady();
     return true;
 }
 
@@ -3583,6 +3687,20 @@ void EsimFile::InitChanneMemberFunc()
         [this](const AppExecFwk::InnerEvent::Pointer &event) { return ProcessSendApduDataDone(event); };
     memberFuncMap_[MSG_ESIM_CLOSE_SPARE_CHANNEL_DONE] =
         [this](const AppExecFwk::InnerEvent::Pointer &event) { return ProcessEsimCloseSpareChannelDone(event); };
+    memberFuncMap_[MSG_ESIM_OPERATION_NEED_RETRY] =
+        [this](const AppExecFwk::InnerEvent::Pointer &event) {
+            bool allowRetry = event->GetParam() != 0;
+            needRetryNotClearChannel_ = allowRetry;
+            NotifyChannelInvalid(allowRetry);
+            return true;
+        };
+    memberFuncMap_[MSG_ESIM_OPEN_CHANNEL_RETRY] =
+        [this](const AppExecFwk::InnerEvent::Pointer &event) {
+            std::unique_lock<ffrt::mutex> lock(openChannelMutex_);
+            openChannelErrRetryable_ = true;
+            openChannelCv_.notify_all();
+            return true;
+        };
 }
 
 void EsimFile::InitMemberFunc()
@@ -3637,6 +3755,54 @@ void EsimFile::InitMemberFunc()
         [this](const AppExecFwk::InnerEvent::Pointer &event) { return ProcessGetContractInfoDone(event); };
 }
 
+void EsimFile::InitApduResponseIds()
+{
+    apduResponseIds_.insert(MSG_ESIM_SEND_APUD_DATA);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_EID_DONE);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_EUICC_INFO_1_DONE);
+    apduResponseIds_.insert(MSG_ESIM_REQUEST_ALL_PROFILES);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_EUICC_CHALLENGE_DONE);
+    apduResponseIds_.insert(MSG_ESIM_REQUEST_RULES_AUTH_TABLE);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_SMDS_ADDRESS);
+    apduResponseIds_.insert(MSG_ESIM_DISABLE_PROFILE);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_DEFAULT_SMDP_ADDRESS_DONE);
+    apduResponseIds_.insert(MSG_ESIM_CANCEL_SESSION);
+    apduResponseIds_.insert(MSG_ESIM_GET_PROFILE);
+    apduResponseIds_.insert(MSG_ESIM_ESTABLISH_DEFAULT_SMDP_ADDRESS_DONE);
+    apduResponseIds_.insert(MSG_ESIM_RESET_MEMORY);
+    apduResponseIds_.insert(MSG_ESIM_LOAD_BOUND_PROFILE_PACKAGE);
+    apduResponseIds_.insert(MSG_ESIM_PREPARE_DOWNLOAD_DONE);
+    apduResponseIds_.insert(MSG_ESIM_DELETE_PROFILE);
+    apduResponseIds_.insert(MSG_ESIM_SWITCH_PROFILE);
+    apduResponseIds_.insert(MSG_ESIM_SET_NICK_NAME);
+    apduResponseIds_.insert(MSG_ESIM_OBTAIN_EUICC_INFO2_DONE);
+    apduResponseIds_.insert(MSG_ESIM_AUTHENTICATE_SERVER);
+    apduResponseIds_.insert(MSG_ESIM_GET_CONTRACT_INFO_DONE);
+    apduResponseIds_.insert(MSG_ESIM_RETRIEVE_NOTIFICATION_DONE);
+    apduResponseIds_.insert(MSG_ESIM_RETRIEVE_NOTIFICATION_LIST);
+    apduResponseIds_.insert(MSG_ESIM_REMOVE_NOTIFICATION);
+    apduResponseIds_.insert(MSG_ESIM_LIST_NOTIFICATION);
+}
+
+bool EsimFile::IsRilErrorNeedRetry(const std::shared_ptr<IccFromRilMsg> &rcvMsg)
+{
+    if (rcvMsg == nullptr || rcvMsg->fileData.exception == nullptr) {
+        return false;
+    }
+    auto respInfo = std::static_pointer_cast<RadioResponseInfo>(rcvMsg->fileData.exception);
+    if (respInfo == nullptr || respInfo->error == ErrType::NONE) {
+        return false;
+    }
+    if (respInfo->error != static_cast<ErrType>(ESIM_ERR_MODEMID_NOT_MATCH)) {
+        TELEPHONY_LOGE("ril error response, error:%{public}d, serial:%{public}d, no retry",
+            static_cast<int32_t>(respInfo->error), respInfo->serial);
+        return false;
+    }
+    TELEPHONY_LOGE("ril error response, error:%{public}d, serial:%{public}d, need retry",
+        static_cast<int32_t>(respInfo->error), respInfo->serial);
+    return true;
+}
+
 void EsimFile::ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
     if (event == nullptr) {
@@ -3644,6 +3810,23 @@ void EsimFile::ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event)
         return;
     }
     auto id = event->GetInnerEventId();
+    if (apduResponseIds_.count(id) > 0) {
+        auto errMsg = event->GetSharedObject<IccFromRilMsg>();
+        if (errMsg == nullptr) {
+            esimRetryCnt_ = 0;
+        } else if (IsRilErrorNeedRetry(errMsg)) {
+            esimRetryCnt_++;
+            bool allowRetry = esimRetryCnt_ <= MAX_ESIM_APDU_RETRY;
+            if (!allowRetry) {
+                TELEPHONY_LOGE("esim apdu retry exceed consecutive limit:%{public}d, stop retry",
+                    esimRetryCnt_.load());
+            }
+            RemoveEvent(MSG_ESIM_OPERATION_NEED_RETRY);
+            SendEvent(MSG_ESIM_OPERATION_NEED_RETRY, static_cast<int64_t>(allowRetry),
+                DELAY_NOTIFY_CHANNEL_INVALID_MS);
+            return;
+        }
+    }
     auto itFunc = memberFuncMap_.find(id);
     if (itFunc != memberFuncMap_.end()) {
         auto memberFunc = itFunc->second;
