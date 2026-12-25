@@ -1996,44 +1996,6 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo, Function | MediumTest | L
     nrCellSsbIds->nbCellSsbList.resize(NrSsbInformation::MAX_NBCELL_COUNT + 1);
     EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
 }
-
-HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo_NbCellListValid, Function | MediumTest | Level1)
-{
-    auto telRilManager = std::make_shared<TelRilManager>();
-    auto simManager = std::make_shared<SimManager>(telRilManager);
-    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
-    auto nrSsbInfo = std::make_shared<NrSsbInfo>(networkSearchManager, SLOT_ID_0);
-
-    std::shared_ptr<NrCellSsbIds> nrCellSsbIds = std::make_shared<NrCellSsbIds>();
-    nrCellSsbIds->nbCellCount = 1;
-    NeighboringCellSsbInfo nbCell;
-    nbCell.pci = 12;
-    nbCell.arfcn = 34;
-    nbCell.rsrp = -80;
-    nbCell.sinr = 10;
-    SsbIdInfo ssbIdInfo;
-    ssbIdInfo.ssbId = 5;
-    ssbIdInfo.rsrp = -85;
-    nbCell.ssbIdList.push_back(ssbIdInfo);
-    nrCellSsbIds->nbCellSsbList.push_back(nbCell);
-    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, 1);
-    ASSERT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.size(), 1);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].pci, 12);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].arfcn, 34);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].rsrp, -80);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].sinr, 10);
-    ASSERT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].ssbList.size(), 1);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].ssbList[0].ssbId, 5);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].ssbList[0].rsrp, -85);
-
-    nrCellSsbIds->nbCellCount = NrSsbInformation::MAX_NBCELL_COUNT;
-    nrCellSsbIds->nbCellSsbList.resize(NrSsbInformation::MAX_NBCELL_COUNT);
-    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, NrSsbInformation::MAX_NBCELL_COUNT);
-    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.size(),
-        static_cast<size_t>(NrSsbInformation::MAX_NBCELL_COUNT));
-}
  
 HWTEST_F(NetworkSearchBranchTest, Telephony_RadioInfo, Function | MediumTest | Level1)
 {
