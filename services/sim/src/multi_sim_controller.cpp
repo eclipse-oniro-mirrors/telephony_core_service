@@ -75,6 +75,7 @@ static const std::string PRIMARY_SLOTID_KEY = "persist.telephony.MainSlotId";
 static const std::string MAIN_CELLULAR_DATA_SLOTID_KEY = "persist.telephony.MainCellularDataSlotId";
 static const std::string PRIMARY_SLOTID = "0";
 constexpr int32_t THREE_MODEMS = 3;
+constexpr int32_t DUAL_CARDS = 2;
 constexpr int32_t RIL_SET_PRIMARY_SLOT_TIMEOUT = 45 * 1000; // 45 second
 constexpr int32_t WAIT_FOR_ALL_CARDS_READY_TIMEOUT = 10 * 1000;
 constexpr int32_t WAIT_FOR_SINGLE_PRIMARY_SLOT_TIMEOUT = 5 * 1000;
@@ -259,7 +260,7 @@ bool MultiSimController::InitData(int32_t slotId)
     }
     if (InitPrimary(slotId, true)) {
         TELEPHONY_LOGI("InitPrimary start");
-        CheckIfNeedSwitchMainSlotId(false);
+        CheckIfNeedSwitchMainSlotId(IsDualCardsPresentAtLeast());
     }
     std::lock_guard<ffrt::shared_mutex> lock(loadedSimCardInfoMutex_);
     std::string iccid = Str16ToStr8(simFileManager_[slotId]->GetSimIccId());
@@ -327,6 +328,21 @@ void MultiSimController::ReCheckPrimary()
     if (InitPrimary(INVALID_VALUE, false)) {
         CheckIfNeedSwitchMainSlotId(false);
     }
+}
+
+bool MultiSimController::IsDualCardsPresentAtLeast()
+{
+    std::shared_lock<ffrt::shared_mutex> lock(simStateManagerMutex_);
+    int presentCardNum = 0;
+    for (int32_t i = 0; i < SIM_SLOT_COUNT_REAL; i++) {
+        if (i == SIM_SLOT_2) {
+            continue;
+        }
+        if (simStateManager_[i] != nullptr && simStateManager_[i]->GetSimState() >= SimState::SIM_STATE_READY) {
+            presentCardNum++;
+        }
+    }
+    return presentCardNum >= DUAL_CARDS;
 }
 
 bool MultiSimController::IsAllCardsReady()
