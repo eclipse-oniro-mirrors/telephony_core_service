@@ -131,11 +131,7 @@ ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16st
     }
 
     if (!IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE)) {
-        for (int32_t retryCnt = 0; retryCnt <= MAX_ESIM_APDU_RETRY; retryCnt++) {
-            if (retryCnt > 0) {
-                TELEPHONY_LOGW("retry to open channel, cnt:%{public}d", retryCnt);
-                ResetChannelForRetry();
-            }
+        for (int32_t retryCnt = 0; retryCnt < MAX_ESIM_APDU_RETRY; retryCnt++) {
             RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
             {
                 std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
@@ -153,7 +149,6 @@ ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16st
             if (IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE) || !openChannelErrRetryable_.load()) {
                 break;
             }
-        }
     }
 
     RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
