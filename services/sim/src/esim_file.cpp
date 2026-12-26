@@ -149,6 +149,7 @@ ResultInnerCode EsimFile::ObtainChannelSuccessAllowSameAidReuse(const std::u16st
             if (IsLogicChannelOpen(MSG_ESIM_OPEN_CHANNEL_DONE) || !openChannelErrRetryable_.load()) {
                 break;
             }
+        }
     }
 
     RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
