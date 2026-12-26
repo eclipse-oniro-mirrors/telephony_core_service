@@ -75,6 +75,9 @@ enum class ErrType : int32_t {
     /** Invalid modem parameter */
     ERR_INVALID_MODEM_PARAMETER = 50,
 
+    /** scichg occurred while executing the command */
+    ERR_REQUEST_RESPONSE_MODEMID_NOT_MATCH = 51,
+
     /** IPC failure */
     ERR_HDF_IPC_FAILURE = 300,
 
