@@ -74,8 +74,31 @@ using namespace testing::ext;
 
 namespace {
 const int32_t SLOT_ID_0 = 0;
+const int32_t SLOT_ID_1 = 1;
 constexpr int32_t LTE_RSSI_GOOD = -80;
 constexpr int32_t SLEEP_TIME_SECONDS = 3;
+
+std::shared_ptr<NetworkSearchManager> MakeManager(std::shared_ptr<ITelRilManager> ril = nullptr)
+{
+    std::shared_ptr<ISimManager> sim = nullptr;
+    return std::make_shared<NetworkSearchManager>(ril, sim);
+}
+
+std::shared_ptr<NetworkSearchManagerInner> AddInner(const std::shared_ptr<NetworkSearchManager> &manager,
+    int32_t slotId)
+{
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    manager->AddManagerInner(slotId, inner);
+    return inner;
+}
+
+std::shared_ptr<NetworkSearchHandler> AddHandler(const std::shared_ptr<NetworkSearchManager> &manager,
+    const std::shared_ptr<NetworkSearchManagerInner> &inner, std::shared_ptr<ITelRilManager> ril, int32_t slotId)
+{
+    std::shared_ptr<ISimManager> sim = nullptr;
+    inner->networkSearchHandler_ = std::make_shared<NetworkSearchHandler>(manager, ril, sim, slotId);
+    return inner->networkSearchHandler_;
+}
 } // namespace
 
 class NetworkSearchBranchTest : public testing::Test {
@@ -251,6 +274,134 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_NetworkSearchManager_002, Function |
 
     ret = networkSearchManager->SetForcePreferredNetwork(3, 1);
     EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.number: NetworkSearchManager_UnRegisterSetting_NullObservers
+ * @tc.name: UnRegisterSetting with null observers
+ * @tc.desc: Verify UnRegisterSetting returns true and is idempotent when observers are null
+ */
+HWTEST_F(NetworkSearchBranchTest, UnRegisterSetting_NullObservers, Function | MediumTest | Level2)
+{
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    EXPECT_TRUE(inner->UnRegisterSetting());
+    EXPECT_EQ(inner->settingAutoTimeObserver_, nullptr);
+    EXPECT_EQ(inner->settingAutoTimezoneObserver_, nullptr);
+    EXPECT_EQ(inner->airplaneModeObserver_, nullptr);
+    EXPECT_TRUE(inner->UnRegisterSetting());
+}
+
+/**
+ * @tc.number: NetworkSearchManager_UnRegisterSetting_WithObservers
+ * @tc.name: UnRegisterSetting with registered observers
+ * @tc.desc: Verify observers are unregistered and reset to null
+ */
+HWTEST_F(NetworkSearchBranchTest, UnRegisterSetting_WithObservers, Function | MediumTest | Level2)
+{
+    std::shared_ptr<NetworkSearchHandler> handler = nullptr;
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    inner->settingAutoTimeObserver_ = new AutoTimeObserver(handler);
+    inner->settingAutoTimezoneObserver_ = new AutoTimezoneObserver(handler);
+    inner->airplaneModeObserver_ = new AirplaneModeObserver(handler);
+
+    EXPECT_TRUE(inner->UnRegisterSetting());
+    EXPECT_EQ(inner->settingAutoTimeObserver_, nullptr);
+    EXPECT_EQ(inner->settingAutoTimezoneObserver_, nullptr);
+    EXPECT_EQ(inner->airplaneModeObserver_, nullptr);
+    EXPECT_TRUE(inner->UnRegisterSetting());
+}
+
+/**
+ * @tc.number: NetworkSearchManagerInner_Destructor_UnRegisterSetting
+ * @tc.name: destructor unregisters setting observers
+ * @tc.desc: Verify NetworkSearchManagerInner destructor removes observers from SettingUtils
+ */
+HWTEST_F(NetworkSearchBranchTest, Destructor_UnRegisterSetting, Function | MediumTest | Level2)
+{
+    auto settingUtils = SettingUtils::GetInstance();
+    ASSERT_NE(settingUtils, nullptr);
+    std::shared_ptr<NetworkSearchHandler> handler = nullptr;
+    sptr<AutoTimeObserver> autoTimeObserver = new AutoTimeObserver(handler);
+    sptr<AutoTimezoneObserver> autoTimezoneObserver = new AutoTimezoneObserver(handler);
+    sptr<AirplaneModeObserver> airplaneModeObserver = new AirplaneModeObserver(handler);
+    Uri autoTimeUri(SettingUtils::NETWORK_SEARCH_SETTING_AUTO_TIME_URI);
+    Uri autoTimezoneUri(SettingUtils::NETWORK_SEARCH_SETTING_AUTO_TIMEZONE_URI);
+    Uri airplaneModeUri(SettingUtils::NETWORK_SEARCH_SETTING_AIRPLANE_MODE_URI);
+    settingUtils->RegisterSettingsObserver(autoTimeUri, autoTimeObserver);
+    settingUtils->RegisterSettingsObserver(autoTimezoneUri, autoTimezoneObserver);
+    settingUtils->RegisterSettingsObserver(airplaneModeUri, airplaneModeObserver);
+
+    auto containsObserver = [&settingUtils](const sptr<AAFwk::IDataAbilityObserver> &observer) {
+        for (const auto &info : settingUtils->registerInfos_) {
+            if (info.second == observer) {
+                return true;
+            }
+        }
+        return false;
+    };
+    EXPECT_TRUE(containsObserver(autoTimeObserver));
+    EXPECT_TRUE(containsObserver(autoTimezoneObserver));
+    EXPECT_TRUE(containsObserver(airplaneModeObserver));
+    {
+        auto inner = std::make_shared<NetworkSearchManagerInner>();
+        inner->settingAutoTimeObserver_ = autoTimeObserver;
+        inner->settingAutoTimezoneObserver_ = autoTimezoneObserver;
+        inner->airplaneModeObserver_ = airplaneModeObserver;
+    }
+    EXPECT_FALSE(containsObserver(autoTimeObserver));
+    EXPECT_FALSE(containsObserver(autoTimezoneObserver));
+    EXPECT_FALSE(containsObserver(airplaneModeObserver));
+}
+
+/**
+ * @tc.number: NetworkSearchManager_DeInit_UnRegisterSetting
+ * @tc.name: DeInit unregisters setting observers
+ * @tc.desc: Verify DeInit unregisters setting observers of existing inner
+ */
+HWTEST_F(NetworkSearchBranchTest, DeInit_UnRegisterSetting, Function | MediumTest | Level2)
+{
+    auto manager = MakeManager();
+    auto inner = AddInner(manager, SLOT_ID_0);
+    std::shared_ptr<NetworkSearchHandler> handler = nullptr;
+    inner->settingAutoTimeObserver_ = new AutoTimeObserver(handler);
+    inner->settingAutoTimezoneObserver_ = new AutoTimezoneObserver(handler);
+    inner->airplaneModeObserver_ = new AirplaneModeObserver(handler);
+
+    manager->DeInit();
+    EXPECT_EQ(inner->settingAutoTimeObserver_, nullptr);
+    EXPECT_EQ(inner->settingAutoTimezoneObserver_, nullptr);
+    EXPECT_EQ(inner->airplaneModeObserver_, nullptr);
+}
+
+/**
+ * @tc.number: NetworkSearchManager_ClearManagerInner_NullHandler
+ * @tc.name: ClearManagerInner with null handler and registered observers
+ * @tc.desc: Verify ClearManagerInner skips null handler, unregisters observers and clears inners
+ */
+HWTEST_F(NetworkSearchBranchTest, ClearManagerInner_NullHandler, Function | MediumTest | Level2)
+{
+    auto manager = MakeManager();
+    std::shared_ptr<NetworkSearchHandler> handler = nullptr;
+    auto inner0 = AddInner(manager, SLOT_ID_0);
+    inner0->networkSearchHandler_ = nullptr;
+    inner0->settingAutoTimeObserver_ = new AutoTimeObserver(handler);
+    inner0->settingAutoTimezoneObserver_ = new AutoTimezoneObserver(handler);
+    inner0->airplaneModeObserver_ = new AirplaneModeObserver(handler);
+    auto inner1 = AddInner(manager, SLOT_ID_1);
+    AddHandler(manager, inner1, nullptr, SLOT_ID_1);
+    inner1->settingAutoTimeObserver_ = new AutoTimeObserver(handler);
+    inner1->settingAutoTimezoneObserver_ = new AutoTimezoneObserver(handler);
+    inner1->airplaneModeObserver_ = new AirplaneModeObserver(handler);
+
+    manager->ClearManagerInner();
+    EXPECT_EQ(inner0->settingAutoTimeObserver_, nullptr);
+    EXPECT_EQ(inner0->settingAutoTimezoneObserver_, nullptr);
+    EXPECT_EQ(inner0->airplaneModeObserver_, nullptr);
+    EXPECT_EQ(inner1->settingAutoTimeObserver_, nullptr);
+    EXPECT_EQ(inner1->settingAutoTimezoneObserver_, nullptr);
+    EXPECT_EQ(inner1->airplaneModeObserver_, nullptr);
+    EXPECT_EQ(manager->FindManagerInner(SLOT_ID_0), nullptr);
+    EXPECT_EQ(manager->FindManagerInner(SLOT_ID_1), nullptr);
 }
 } // namespace Telephony
 } // namespace OHOS

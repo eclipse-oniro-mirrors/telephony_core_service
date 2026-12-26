@@ -136,11 +136,18 @@ bool NetworkSearchManagerInner::UnRegisterSetting()
 
     Uri autoTimeUri(SettingUtils::NETWORK_SEARCH_SETTING_AUTO_TIME_URI);
     Uri airplaneModeUri(SettingUtils::NETWORK_SEARCH_SETTING_AIRPLANE_MODE_URI);
-    settingHelper->UnRegisterSettingsObserver(autoTimeUri, settingAutoTimeObserver_);
-    settingHelper->UnRegisterSettingsObserver(airplaneModeUri, airplaneModeObserver_);
+    if (settingAutoTimeObserver_ != nullptr) {
+        settingHelper->UnRegisterSettingsObserver(autoTimeUri, settingAutoTimeObserver_);
+        settingAutoTimeObserver_ = nullptr;
+    }
+    if (airplaneModeObserver_ != nullptr) {
+        settingHelper->UnRegisterSettingsObserver(airplaneModeUri, airplaneModeObserver_);
+        airplaneModeObserver_ = nullptr;
+    }
     if (settingAutoTimezoneObserver_ != nullptr) {
         Uri autoTimezoneUri(SettingUtils::NETWORK_SEARCH_SETTING_AUTO_TIMEZONE_URI);
         settingHelper->UnRegisterSettingsObserver(autoTimezoneUri, settingAutoTimezoneObserver_);
+        settingAutoTimezoneObserver_ = nullptr;
     }
     return true;
 }
@@ -191,6 +198,7 @@ void NetworkSearchManager::DeInit()
         std::shared_ptr<NetworkSearchManagerInner> inner = FindManagerInner(slotId);
         if (inner != nullptr) {
             inner->UnRegisterDeviceStateObserver();
+            inner->UnRegisterSetting();
         }
     }
 }
@@ -1513,8 +1521,13 @@ void NetworkSearchManager::ClearManagerInner()
     for (int32_t slotId = 0; slotId < static_cast<int32_t>(mapManagerInner_.size()); slotId++) {
         auto inner = FindManagerInner(slotId);
         if (inner != nullptr) {
-            std::unique_lock<ffrt::mutex> lock(inner->mutex_);
-            inner->networkSearchHandler_->UnregisterEvents();
+            {
+                std::unique_lock<ffrt::mutex> lock(inner->mutex_);
+                if (inner->networkSearchHandler_ != nullptr) {
+                    inner->networkSearchHandler_->UnregisterEvents();
+                }
+            }
+            inner->UnRegisterSetting();
         }
     }
     std::unique_lock<ffrt::mutex> lock(mutexInner_);

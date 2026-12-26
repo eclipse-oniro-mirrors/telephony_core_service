@@ -46,6 +46,7 @@ using namespace testing::ext;
 
 namespace {
 constexpr int32_t INVALID_SLOTID = -1;
+constexpr int32_t SLOT_ID_0 = 0;
 constexpr int32_t INVALID_YEAR = 1800;
 constexpr int32_t TEST_YEAR = 2000;
 constexpr int32_t TEST_MONTH = 2;
@@ -1468,6 +1469,43 @@ HWTEST_F(NetworkSearchBranchTest, Telephony_IsSatelliteSupported_Param, TestSize
 
     parameterStub.Set(NTN_SATELLITE_SUPPORTED_KEY, NTN_SAT_NOT_SUPPORTED_VALUE);
     EXPECT_FALSE(IsSatelliteSupported());
+}
+
+HWTEST_F(NetworkSearchBranchTest, Telephony_NrSsbInfo_NbCellCountInvalid, Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto nrSsbInfo = std::make_shared<NrSsbInfo>(networkSearchManager, SLOT_ID_0);
+    constexpr int32_t maxNbCellCount = NrSsbInformation::MAX_NBCELL_COUNT;
+
+    std::shared_ptr<NrCellSsbIds> nrCellSsbIds = std::make_shared<NrCellSsbIds>();
+    nrCellSsbIds->nbCellCount = -1;
+    EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+
+    nrCellSsbIds->nbCellCount = 1;
+    nrCellSsbIds->nbCellSsbList.clear();
+    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, 0);
+    EXPECT_TRUE(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.empty());
+
+    nrCellSsbIds->nbCellCount = 2;
+    nrCellSsbIds->nbCellSsbList.emplace_back();
+    nrCellSsbIds->nbCellSsbList[0].pci = 21;
+    nrCellSsbIds->nbCellSsbList[0].arfcn = 22;
+    nrCellSsbIds->nbCellSsbList[0].rsrp = -81;
+    nrCellSsbIds->nbCellSsbList[0].sinr = 11;
+    EXPECT_TRUE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellCount, 1);
+    ASSERT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList.size(), 1);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].pci, 21);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].arfcn, 22);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].rsrp, -81);
+    EXPECT_EQ(nrSsbInfo->nrCellSsbIdsInfo_->nbCellSsbList[0].sinr, 11);
+
+    nrCellSsbIds->nbCellCount = maxNbCellCount + 1;
+    nrCellSsbIds->nbCellSsbList.resize(maxNbCellCount + 1);
+    EXPECT_FALSE(nrSsbInfo->UpdateNrSsbIdInfo(SLOT_ID_0, nrCellSsbIds));
 }
 } // namespace Telephony
 } // namespace OHOS

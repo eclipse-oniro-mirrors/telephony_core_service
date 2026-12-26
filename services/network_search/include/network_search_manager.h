@@ -89,6 +89,10 @@ struct NetworkSearchManagerInner {
     bool UnRegisterSetting();
     bool RegisterDeviceStateObserver();
     bool UnRegisterDeviceStateObserver();
+    ~NetworkSearchManagerInner()
+    {
+        UnRegisterSetting();
+    }
     bool Init()
     {
         if (networkSearchState_ != nullptr) {
