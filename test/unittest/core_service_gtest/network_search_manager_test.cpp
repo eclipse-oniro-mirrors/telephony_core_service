@@ -77,6 +77,28 @@ const int32_t SLOT_ID_0 = 0;
 const int32_t SLOT_ID_1 = 1;
 constexpr int32_t LTE_RSSI_GOOD = -80;
 constexpr int32_t SLEEP_TIME_SECONDS = 3;
+
+std::shared_ptr<NetworkSearchManager> MakeManager(std::shared_ptr<ITelRilManager> ril = nullptr)
+{
+    std::shared_ptr<ISimManager> sim = nullptr;
+    return std::make_shared<NetworkSearchManager>(ril, sim);
+}
+
+std::shared_ptr<NetworkSearchManagerInner> AddInner(const std::shared_ptr<NetworkSearchManager> &manager,
+    int32_t slotId)
+{
+    auto inner = std::make_shared<NetworkSearchManagerInner>();
+    manager->AddManagerInner(slotId, inner);
+    return inner;
+}
+
+std::shared_ptr<NetworkSearchHandler> AddHandler(const std::shared_ptr<NetworkSearchManager> &manager,
+    const std::shared_ptr<NetworkSearchManagerInner> &inner, std::shared_ptr<ITelRilManager> ril, int32_t slotId)
+{
+    std::shared_ptr<ISimManager> sim = nullptr;
+    inner->networkSearchHandler_ = std::make_shared<NetworkSearchHandler>(manager, ril, sim, slotId);
+    return inner->networkSearchHandler_;
+}
 } // namespace
 
 class NetworkSearchBranchTest : public testing::Test {
