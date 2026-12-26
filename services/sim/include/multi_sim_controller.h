@@ -186,6 +186,7 @@ private:
 
     int32_t NeedSwitchSimCard(int32_t slotId);
     void GetLastSimLabel(int32_t slotId, SimLabel &simLabel);
+    bool IsDualCardsPresentAtLeast();
 
 private:
     const int32_t IMS_SWITCH_STATUS_UNKNOWN = -1;
