@@ -3804,20 +3804,19 @@ void EsimFile::ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event)
     auto id = event->GetInnerEventId();
     if (apduResponseIds_.count(id) > 0) {
         auto errMsg = event->GetSharedObject<IccFromRilMsg>();
-        if (errMsg == nullptr) {
-            esimRetryCnt_ = 0;
-        } else if (IsRilErrorNeedRetry(errMsg)) {
+        if (IsRilErrorNeedRetry(errMsg)) {
             esimRetryCnt_++;
-            bool allowRetry = esimRetryCnt_ <= MAX_ESIM_APDU_RETRY;
-            if (!allowRetry) {
-                TELEPHONY_LOGE("esim apdu retry exceed consecutive limit:%{public}d, stop retry",
-                    esimRetryCnt_.load());
-            }
+            bool allowRetry = esimRetryCnt_ < MAX_ESIM_APDU_RETRY;
             RemoveEvent(MSG_ESIM_OPERATION_NEED_RETRY);
-            SendEvent(MSG_ESIM_OPERATION_NEED_RETRY, static_cast<int64_t>(allowRetry),
-                DELAY_NOTIFY_CHANNEL_INVALID_MS);
-            return;
+            if (allowRetry) {
+                TELEPHONY_LOGI("esim apdu retry exceed consecutive limit:%{public}d, need retry",
+                    esimRetryCnt_.load());
+                SendEvent(MSG_ESIM_OPERATION_NEED_RETRY, static_cast<int64_t>(allowRetry),
+                    DELAY_NOTIFY_CHANNEL_INVALID_MS);
+                return;
+            }
         }
+        esimRetryCnt_ = 0;
     }
     auto itFunc = memberFuncMap_.find(id);
     if (itFunc != memberFuncMap_.end()) {
