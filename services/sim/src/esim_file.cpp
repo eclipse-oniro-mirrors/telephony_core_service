@@ -472,8 +472,8 @@ bool EsimFile::HandleEsimOpenChannelFail(const AppExecFwk::InnerEvent::Pointer &
     }
     int32_t error = static_cast<int32_t>(errPtr->error);
     bool retryable = (error == ESIM_ERR_MODEMID_NOT_MATCH);
-    TELEPHONY_LOGE("open logical channel fail, error:%{public}d, serial:%{public}d, retryable:%{public}d",
-        error, errPtr->serial, static_cast<int32_t>(retryable));
+    TELEPHONY_LOGE("open logical channel fail, error:%{public}d, retryable:%{public}d",
+        error, static_cast<int32_t>(retryable));
     if (retryable) {
         RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
         SendEvent(MSG_ESIM_OPEN_CHANNEL_RETRY, 0, DELAY_NOTIFY_CHANNEL_INVALID_MS);
