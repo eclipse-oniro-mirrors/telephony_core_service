@@ -82,15 +82,12 @@ ResultInnerCode EsimFile::ObtainChannelSuccessExclusive(const SimMessage msgType
     // The channel is in use.
     if (IsLogicChannelOpen(msgType)) {
         TELEPHONY_LOGE("The channel is in use");
-        return needRetryNotClearChannel_.load() ?
+        ResultInnerCode errorCode = needRetryNotClearChannel_.load() ?
             ResultInnerCode::RESULT_EUICC_CARD_OK : ResultInnerCode::RESULT_EUICC_CARD_CHANNEL_IN_USE;
+        needRetryNotClearChannel_ = false;
+        return errorCode;
     }
     for (int32_t retryCnt = 0; retryCnt < MAX_ESIM_APDU_RETRY; retryCnt++) {
-        if (retryCnt > 0) {
-            TELEPHONY_LOGW("retry to open channel, cnt:%{public}d, msgType:%{public}d",
-                retryCnt, static_cast<int32_t>(msgType));
-            ResetChannelForRetry();
-        }
         RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
         {
             std::unique_lock<ffrt::mutex> lck(openChannelMutex_);
@@ -105,7 +102,7 @@ ResultInnerCode EsimFile::ObtainChannelSuccessExclusive(const SimMessage msgType
                 TELEPHONY_LOGE("wait cv failed!");
             }
         }
-
+ 
         bool isOpenChannelSuccess = IsLogicChannelOpen(msgType);
         if (isOpenChannelSuccess) {
             RemoveEvent(MSG_ESIM_OPEN_CHANNEL_RETRY);
