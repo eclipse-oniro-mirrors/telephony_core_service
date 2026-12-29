@@ -54,6 +54,16 @@ namespace {
 constexpr int32_t INVALID_SLOTID = -1;
 constexpr int32_t SLOT_ID_0 = 0;
 constexpr int32_t MAX_SIZE = 100;
+
+bool TestProcessOperatorNameHook(int32_t, std::string &plmnName, const std::string &)
+{
+    return !plmnName.empty();
+}
+ 
+bool TestProcessOperatorNameFalseHook(int32_t, std::string &, const std::string &)
+{
+    return false;
+}
 } // namespace
  
 class NetworkSearchHandlerTest : public testing::Test {
@@ -655,7 +665,46 @@ HWTEST_F(NetworkSearchHandlerTest, Telephony_OperatorName_GetNetworkStatusReturn
     operatorName->UpdateOperatorLongName(operatorLongName, operatorLongName);
     EXPECT_NE(operatorName->GetNetworkStatus(), nullptr);
 }
+
+HWTEST_F(NetworkSearchHandlerTest, Telephony_OperatorName_LongNameAndNetPriCustProtected,
+    Function | MediumTest | Level1)
+{
+    auto telRilManager = std::make_shared<TelRilManager>();
+    auto simManager = std::make_shared<SimManager>(telRilManager);
+    auto networkSearchManager = std::make_shared<NetworkSearchManager>(telRilManager, simManager);
+    auto networkSearchState = std::make_shared<NetworkSearchState>(networkSearchManager, SLOT_ID_0);
+    auto operatorName = std::make_shared<OperatorName>(networkSearchState, simManager, networkSearchManager, SLOT_ID_0);
+    networkSearchState->networkState_ = std::make_unique<NetworkState>();
+    networkSearchState->networkState_->psRegStatus_ = RegServiceState::REG_STATE_IN_SERVICE;
  
+    auto oldHook = TELEPHONY_EXT_WRAPPER.processOperatorName_;
+    TELEPHONY_EXT_WRAPPER.processOperatorName_ = &TestProcessOperatorNameHook;
+ 
+    auto operatorInfo = std::make_shared<OperatorInfoResult>();
+    operatorInfo->longName = "TestLongName";
+    operatorInfo->shortName = "TestShort";
+    operatorName->GsmOperatorInfo(operatorInfo);
+    EXPECT_EQ(operatorName->longName_, "TestLongName");
+    EXPECT_TRUE(operatorName->netPriCust_);
+ 
+    sptr<NetworkState> networkState = new NetworkState();
+    networkState->SetOperatorInfo("FallbackName", "FallbackShort", "", DomainType::DOMAIN_TYPE_PS);
+    EXPECT_EQ(operatorName->GetPlmn(networkState, true), "TestLongName");
+ 
+    std::string operatorLongName = "";
+    operatorName->UpdateOperatorLongName(operatorLongName, "");
+    EXPECT_EQ(operatorLongName, "TestLongName");
+    EXPECT_TRUE(operatorName->netPriCust_);
+ 
+    TELEPHONY_EXT_WRAPPER.processOperatorName_ = &TestProcessOperatorNameFalseHook;
+    operatorLongName = "";
+    operatorName->UpdateOperatorLongName(operatorLongName, "");
+    EXPECT_EQ(operatorLongName, "TestLongName");
+    EXPECT_FALSE(operatorName->netPriCust_);
+    EXPECT_EQ(operatorName->GetPlmn(networkState, true), "FallbackName");
+ 
+    TELEPHONY_EXT_WRAPPER.processOperatorName_ = oldHook;
+}
  
 HWTEST_F(NetworkSearchHandlerTest, Telephony_NetworkSearchState_SetImsServiceStatusValid,
     Function | MediumTest | Level1)

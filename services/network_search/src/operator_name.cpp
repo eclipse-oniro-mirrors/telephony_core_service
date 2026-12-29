@@ -109,7 +109,10 @@ void OperatorName::GsmOperatorInfo(const std::shared_ptr<OperatorInfoResult> ope
     std::string numeric = "";
     if (operatorInfoResult != nullptr) {
         longName = operatorInfoResult->longName;
-        longName_ = operatorInfoResult->longName;
+        {
+            std::unique_lock<ffrt::mutex> lock(longNameMutex_);
+            longName_ = longName;
+        }
         shortName = operatorInfoResult->shortName;
         numeric = operatorInfoResult->numeric;
         UpdateOperatorLongName(longName, numeric);
@@ -131,7 +134,10 @@ void OperatorName::CdmaOperatorInfo(const std::shared_ptr<OperatorInfoResult> op
     std::string numeric = "";
     if (operatorInfoResult != nullptr) {
         longName = operatorInfoResult->longName;
-        longName_ = operatorInfoResult->longName;
+        {
+            std::unique_lock<ffrt::mutex> lock(longNameMutex_);
+            longName_ = longName;
+        }
         shortName = operatorInfoResult->shortName;
         numeric = operatorInfoResult->numeric;
         UpdateOperatorLongName(longName, numeric);
@@ -431,12 +437,18 @@ std::string OperatorName::GetPlmn(const sptr<NetworkState> &networkState, bool l
     if (plmn.empty()) {
         plmn = networkState->GetLongOperatorName();
     }
-    std::string operatorLongName = longName_;
-    if (TELEPHONY_EXT_WRAPPER.processOperatorName_ != nullptr) {
-        netPriCust_ = TELEPHONY_EXT_WRAPPER.processOperatorName_(slotId_, operatorLongName, numeric);
-        TELEPHONY_LOGI("OperatorName::GetPlmn netPriCust_:%{public}d", netPriCust_);
+    std::string operatorLongName = "";
+    bool netPriCust = false;
+    {
+        std::unique_lock<ffrt::mutex> lock(longNameMutex_);
+        operatorLongName = longName_;
+        if (TELEPHONY_EXT_WRAPPER.processOperatorName_ != nullptr) {
+            netPriCust_ = TELEPHONY_EXT_WRAPPER.processOperatorName_(slotId_, operatorLongName, numeric);
+            TELEPHONY_LOGI("OperatorName::GetPlmn netPriCust_:%{public}d", netPriCust_);
+        }
+        netPriCust = netPriCust_;
     }
-    if (netPriCust_) {
+    if (netPriCust) {
         plmn = operatorLongName;
     }
     TELEPHONY_LOGD(
@@ -818,14 +830,19 @@ void OperatorName::UpdateOperatorLongName(std::string &operatorLongName, const s
         return;
     }
 
-    operatorLongName = longName_;
-    if (TELEPHONY_EXT_WRAPPER.processOperatorName_ != nullptr) {
-        netPriCust_ = TELEPHONY_EXT_WRAPPER.processOperatorName_(slotId_, operatorLongName, numeric);
-        TELEPHONY_LOGI("OperatorName::UpdateOperatorLongName netPriCust_:%{public}d", netPriCust_);
+    bool netPriCust = false;
+    {
+        std::unique_lock<ffrt::mutex> lock(longNameMutex_);
+        operatorLongName = longName_;
+        if (TELEPHONY_EXT_WRAPPER.processOperatorName_ != nullptr) {
+            netPriCust_ = TELEPHONY_EXT_WRAPPER.processOperatorName_(slotId_, operatorLongName, numeric);
+            TELEPHONY_LOGI("OperatorName::UpdateOperatorLongName netPriCust_:%{public}d", netPriCust_);
+        }
+        netPriCust = netPriCust_;
     }
 
     std::string customizedOperatorLongName = GetCustomName(numeric);
-    if (!customizedOperatorLongName.empty() && !netPriCust_) {
+    if (!customizedOperatorLongName.empty() && !netPriCust) {
         operatorLongName = customizedOperatorLongName;
     }
 }
