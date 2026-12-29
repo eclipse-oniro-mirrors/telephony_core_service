@@ -369,7 +369,7 @@ int32_t TelRilSim::SetSimLock(
     simLockInfo.mode = mode;
     simLockInfo.passwd = passwd;
     simLockInfo.classx = 0;
-    auto = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SetSimLock, simLockInfo);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SetSimLock, simLockInfo);
     ClearSensitiveString(passwd);
     ClearSensitiveString(simLockInfo.passwd);
     return res;
