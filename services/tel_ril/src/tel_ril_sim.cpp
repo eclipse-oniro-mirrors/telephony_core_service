@@ -339,9 +339,7 @@ int32_t TelRilSim::GetSimIO(SimIoRequestInfo simIoInfo, const AppExecFwk::InnerE
     iccIoRequestInfo.path = simIoInfo.path;
     iccIoRequestInfo.pin2 = simIoInfo.pin2;
     auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::GetSimIO, iccIoRequestInfo);
-    ClearSensitiveString(simIoInfo.data);
     ClearSensitiveString(simIoInfo.pin2);
-    ClearSensitiveString(iccIoRequestInfo.data);
     ClearSensitiveString(iccIoRequestInfo.pin2);
     return res;
 }
@@ -488,10 +486,8 @@ int32_t TelRilSim::SimTransmitApduLogicalChannel(
 {
     OHOS::HDI::Ril::V1_1::ApduSimIORequestInfo ApduRequestInfo;
     BuildApduRequestInfo(ApduRequestInfo, reqInfo);
-    auto res = Request(
+    return Request(
         TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SimTransmitApduLogicalChannel, ApduRequestInfo);
-    ClearSensitiveString(ApduRequestInfo.data);
-    return res;
 }
 
 int32_t TelRilSim::SimTransmitApduBasicChannel(
@@ -499,10 +495,8 @@ int32_t TelRilSim::SimTransmitApduBasicChannel(
 {
     OHOS::HDI::Ril::V1_1::ApduSimIORequestInfo ApduRequestInfo;
     BuildApduRequestInfo(ApduRequestInfo, reqInfo);
-    auto res = Request(
+    return Request(
         TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SimTransmitApduBasicChannel, ApduRequestInfo);
-    ClearSensitiveString(ApduRequestInfo.data);
-    return res;
 }
 
 int32_t TelRilSim::SimAuthentication(
@@ -512,9 +506,7 @@ int32_t TelRilSim::SimAuthentication(
     simAuthInfo.serial = reqInfo.serial;
     simAuthInfo.aid = reqInfo.aid;
     simAuthInfo.authData = reqInfo.authData;
-    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SimAuthentication, simAuthInfo);
-    ClearSensitiveString(simAuthInfo.authData);
-    return res;
+    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SimAuthentication, simAuthInfo);
 }
 
 int32_t TelRilSim::UnlockSimLock(
@@ -533,12 +525,8 @@ int32_t TelRilSim::SendSimMatchedOperatorInfo(
     ncfgOperatorInfo.operKey = reqInfo.operKey;
     ncfgOperatorInfo.state = reqInfo.state;
     ncfgOperatorInfo.reserve = reqInfo.reserve;
-    auto res = Request(
+    return Request(
         TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_2::IRil::SendSimMatchedOperatorInfo, ncfgOperatorInfo);
-    ClearSensitiveString(ncfgOperatorInfo.operName);
-    ClearSensitiveString(ncfgOperatorInfo.operKey);
-    ClearSensitiveString(ncfgOperatorInfo.reserve);
-    return res;
 }
 
 void TelRilSim::BuildIccIoResult(
