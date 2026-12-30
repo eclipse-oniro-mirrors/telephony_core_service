@@ -21,6 +21,16 @@
 
 namespace OHOS {
 namespace Telephony {
+namespace {
+void ClearSensitiveString(std::string &str)
+{
+    if (!str.empty()) {
+        std::fill(str.begin(), str.end(), 0);
+        str.clear();
+    }
+}
+}
+
 TelRilSim::TelRilSim(int32_t slotId, sptr<HDI::Ril::V1_5::IRil> rilInterface,
     std::shared_ptr<ObserverHandler> observerHandler, std::shared_ptr<TelRilHandler> handler)
     : TelRilBase(slotId, rilInterface, observerHandler, handler)
@@ -328,7 +338,10 @@ int32_t TelRilSim::GetSimIO(SimIoRequestInfo simIoInfo, const AppExecFwk::InnerE
     iccIoRequestInfo.data = simIoInfo.data;
     iccIoRequestInfo.path = simIoInfo.path;
     iccIoRequestInfo.pin2 = simIoInfo.pin2;
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::GetSimIO, iccIoRequestInfo);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::GetSimIO, iccIoRequestInfo);
+    ClearSensitiveString(simIoInfo.pin2);
+    ClearSensitiveString(iccIoRequestInfo.pin2);
+    return res;
 }
 
 int32_t TelRilSim::GetImsi(const AppExecFwk::InnerEvent::Pointer &result)
@@ -354,7 +367,10 @@ int32_t TelRilSim::SetSimLock(
     simLockInfo.mode = mode;
     simLockInfo.passwd = passwd;
     simLockInfo.classx = 0;
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SetSimLock, simLockInfo);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::SetSimLock, simLockInfo);
+    ClearSensitiveString(passwd);
+    ClearSensitiveString(simLockInfo.passwd);
+    return res;
 }
 
 int32_t TelRilSim::ChangeSimPassword(std::string fac, std::string oldPassword, std::string newPassword,
@@ -365,27 +381,43 @@ int32_t TelRilSim::ChangeSimPassword(std::string fac, std::string oldPassword, s
     simPwdInfo.oldPassword = oldPassword;
     simPwdInfo.newPassword = newPassword;
     simPwdInfo.passwordLength = passwordLength;
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::ChangeSimPassword, simPwdInfo);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::ChangeSimPassword, simPwdInfo);
+    ClearSensitiveString(oldPassword);
+    ClearSensitiveString(simPwdInfo.oldPassword);
+    ClearSensitiveString(newPassword);
+    ClearSensitiveString(simPwdInfo.newPassword);
+    simPwdInfo.passwordLength = 0;
+    return res;
 }
 
 int32_t TelRilSim::UnlockPin(std::string pin, const AppExecFwk::InnerEvent::Pointer &response)
 {
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPin, pin);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPin, pin);
+    ClearSensitiveString(pin);
+    return res;
 }
 
 int32_t TelRilSim::UnlockPuk(std::string puk, std::string pin, const AppExecFwk::InnerEvent::Pointer &response)
 {
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPuk, puk, pin);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPuk, puk, pin);
+    ClearSensitiveString(puk);
+    ClearSensitiveString(pin);
+    return res;
 }
 
 int32_t TelRilSim::UnlockPin2(std::string pin2, const AppExecFwk::InnerEvent::Pointer &response)
 {
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPin2, pin2);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPin2, pin2);
+    ClearSensitiveString(pin2);
+    return res;
 }
 
 int32_t TelRilSim::UnlockPuk2(std::string puk2, std::string pin2, const AppExecFwk::InnerEvent::Pointer &response)
 {
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPuk2, puk2, pin2);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockPuk2, puk2, pin2);
+    ClearSensitiveString(puk2);
+    ClearSensitiveString(pin2);
+    return res;
 }
 
 int32_t TelRilSim::SetActiveSim(int32_t index, int32_t enable, const AppExecFwk::InnerEvent::Pointer &response)
@@ -480,7 +512,9 @@ int32_t TelRilSim::SimAuthentication(
 int32_t TelRilSim::UnlockSimLock(
     int32_t lockType, std::string password, const AppExecFwk::InnerEvent::Pointer &response)
 {
-    return Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockSimLock, lockType, password);
+    auto res = Request(TELEPHONY_LOG_FUNC_NAME, response, &HDI::Ril::V1_1::IRil::UnlockSimLock, lockType, password);
+    ClearSensitiveString(password);
+    return res;
 }
 
 int32_t TelRilSim::SendSimMatchedOperatorInfo(
