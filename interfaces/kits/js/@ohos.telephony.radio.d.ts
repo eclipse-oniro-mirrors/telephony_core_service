@@ -2379,7 +2379,7 @@ declare namespace radio {
      * @syscap SystemCapability.Telephony.CoreService
      * @since 24
      */
-    Unknown = 0,
+    UNKNOWN = 0,
 
     /**
      * Indicates a narrowband satellite network.
@@ -2387,7 +2387,7 @@ declare namespace radio {
      * @syscap SystemCapability.Telephony.CoreService
      * @since 24
      */
-    Narrowband = 1,
+    NARROWBAND = 1,
 
     /**
      * Indicates a wideband satellite network.
@@ -2395,7 +2395,7 @@ declare namespace radio {
      * @syscap SystemCapability.Telephony.CoreService
      * @since 24
      */
-    Wideband = 2,
+    WIDEBAND = 2,
   }
 
   /**

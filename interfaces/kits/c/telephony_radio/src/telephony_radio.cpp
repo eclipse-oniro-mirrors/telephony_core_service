@@ -101,6 +101,40 @@ static bool IsValidSlotId(int32_t slotId)
     return ((slotId >= DEFAULT_SIM_SLOT_ID) && (slotId < SIM_SLOT_COUNT_MD + 1));
 }
 
+static Telephony_AccessType Conv2TelAccessType(OHOS::Telephony::AccessType accessType)
+{
+    switch (accessType) {
+        case OHOS::Telephony::AccessType::ACCESS_TYPE_NON_TERRESTRIAL:
+            return Telephony_AccessType::TEL_ACCESS_TYPE_NON_TERRESTRIAL;
+        default:
+            return Telephony_AccessType::TEL_ACCESS_TYPE_TERRESTRIAL;
+    }
+}
+
+static Telephony_BandType Conv2TelBandType(OHOS::Telephony::BandType bandType)
+{
+    switch (bandType) {
+        case OHOS::Telephony::BandType::Narrowband:
+            return Telephony_BandType::TEL_BAND_TYPE_NARROWBAND;
+        case OHOS::Telephony::BandType::Wideband:
+            return Telephony_BandType::TEL_BAND_TYPE_WIDEBAND;
+        default:
+            return Telephony_BandType::TEL_BAND_TYPE_UNKNOWN;
+    }
+}
+
+static Telephony_DataPolicy Conv2TelDataPolicy(OHOS::Telephony::DataPolicy dataPolicy)
+{
+    switch (dataPolicy) {
+        case OHOS::Telephony::DataPolicy::DATA_POLICY_UNLIMITED:
+            return Telephony_DataPolicy::TEL_DATA_POLICY_UNLIMITED;
+        case OHOS::Telephony::DataPolicy::DATA_POLICY_LIMITED:
+            return Telephony_DataPolicy::TEL_DATA_POLICY_LIMITED;
+        default:
+            return Telephony_DataPolicy::TEL_DATA_POLICY_UNKNOWN;
+    }
+}
+
 Telephony_RadioResult Conv2TelNetworkState(const OHOS::sptr<NetworkState> &networkState, Telephony_NetworkState *state)
 {
     std::string name = networkState->GetLongOperatorName();
@@ -124,6 +158,18 @@ Telephony_RadioResult Conv2TelNetworkState(const OHOS::sptr<NetworkState> &netwo
     state->nsaState_ = Telephony_NsaState::TEL_NSA_STATE_NOT_SUPPORTED;
     state->isCaActive_ = false;
     state->isEmergency_ = networkState->IsEmergency();
+
+    const NetworkState::AccessInfo &accessInfo = networkState->GetAccessInfo();
+    state->accessType_ = Conv2TelAccessType(accessInfo.accessType);
+    state->bandType_ = Conv2TelBandType(accessInfo.bandType);
+    const NetworkState::ServiceCapability &capability = networkState->GetServiceCapability();
+    state->serviceCapability_.isVoiceSupported_ = capability.isVoiceSupported;
+    state->serviceCapability_.isDataSupported_ = capability.isDataSupported;
+    state->serviceCapability_.isSmsSupported_ = capability.isSmsSupported;
+    state->serviceCapability_.isVideoSupported_ = capability.isVideoSupported;
+    state->serviceCapability_.isEmergencySupported_ = capability.isEmergencySupported;
+    state->serviceCapability_.isMmsSupported_ = capability.isMmsSupported;
+    state->serviceCapability_.dataPolicy_ = Conv2TelDataPolicy(capability.dataPolicy);
 
     return Telephony_RadioResult::TEL_RADIO_SUCCESS;
 }

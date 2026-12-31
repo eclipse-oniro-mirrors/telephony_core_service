@@ -952,9 +952,9 @@ export default namespace radio {
     }
 
     export enum BandType {
-      Unknown = 0,
-      Narrowband = 1,
-      Wideband = 2
+      UNKNOWN = 0,
+      NARROWBAND = 1,
+      WIDEBAND = 2
     }
 
     export enum DataPolicy {
