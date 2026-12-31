@@ -168,6 +168,9 @@ void NetworkRegister::UpdateNtnState()
     if (CoreManagerInner::GetInstance().GetOperatorConfigs(slotId_, config) != TELEPHONY_SUCCESS ||
         !IsNtnSupported() || !IsNtnSupportedByOperator(config) || networkState == nullptr ||
         networkState->GetRegStatus() != RegServiceState::REG_STATE_IN_SERVICE) {
+        if (networkState != nullptr && networkState->IsNtn()) {
+            TELEPHONY_LOGI("UpdateNtnState slotId:%{public}d clear ntn state", slotId_);
+        }
         networkSearchState_->SetNtnState(access, capability);
         return;
     }

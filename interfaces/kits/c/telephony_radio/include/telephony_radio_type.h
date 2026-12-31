@@ -134,68 +134,6 @@ typedef enum Telephony_NsaState {
 } Telephony_NsaState;
 
 /**
- * @brief Describes the access type of the registered network.
- *
- * @since 24
- */
-typedef enum Telephony_AccessType {
-    /* Indicates that the registered network is a terrestrial (cellular) network */
-    TEL_ACCESS_TYPE_TERRESTRIAL = 0,
-    /* Indicates that the registered network is a non-terrestrial (satellite/NTN) network */
-    TEL_ACCESS_TYPE_NON_TERRESTRIAL = 1,
-} Telephony_AccessType;
-
-/**
- * @brief Describes the satellite band type of the registered network.
- *
- * @since 24
- */
-typedef enum Telephony_BandType {
-    /* Indicates that the satellite band type is unknown */
-    TEL_BAND_TYPE_UNKNOWN = 0,
-    /* Indicates a narrowband satellite network */
-    TEL_BAND_TYPE_NARROWBAND = 1,
-    /* Indicates a wideband satellite network */
-    TEL_BAND_TYPE_WIDEBAND = 2,
-} Telephony_BandType;
-
-/**
- * @brief Describes the data policy of the registered network.
- *
- * @since 24
- */
-typedef enum Telephony_DataPolicy {
-    /* Indicates that the data policy is unknown */
-    TEL_DATA_POLICY_UNKNOWN = 0,
-    /* Indicates that the data service is unlimited */
-    TEL_DATA_POLICY_UNLIMITED = 1,
-    /* Indicates that the data service is limited */
-    TEL_DATA_POLICY_LIMITED = 2,
-} Telephony_DataPolicy;
-
-/**
- * @brief Describes the service capability of the registered network.
- *
- * @since 24
- */
-typedef struct Telephony_ServiceCapability {
-    /* Whether the voice service is available */
-    bool isVoiceSupported_;
-    /* Whether the data service is available */
-    bool isDataSupported_;
-    /* Whether the SMS service is available */
-    bool isSmsSupported_;
-    /* Whether the video service is available */
-    bool isVideoSupported_;
-    /* Whether the emergency service is available */
-    bool isEmergencySupported_;
-    /* Whether the MMS service is available */
-    bool isMmsSupported_;
-    /* Data policy of the registered network */
-    Telephony_DataPolicy dataPolicy_;
-} Telephony_ServiceCapability;
-
-/**
  * @brief Network status.
  *
  * @since 13
@@ -219,12 +157,6 @@ typedef struct Telephony_NetworkState {
     bool isCaActive_;
     /* Whether in emergency call only */
     bool isEmergency_;
-    /* Access type of the registered network */
-    Telephony_AccessType accessType_;
-    /* Satellite band type of the registered network */
-    Telephony_BandType bandType_;
-    /* Service capability of the registered network */
-    Telephony_ServiceCapability serviceCapability_;
 } Telephony_NetworkState;
 
 #ifdef __cplusplus

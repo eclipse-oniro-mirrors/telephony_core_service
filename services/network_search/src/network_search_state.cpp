@@ -447,6 +447,7 @@ void NetworkSearchState::NotifyNetworkCapabilityChanged()
     }
     if (processNetworkState_ ||
         !(networkState_->GetServiceCapability() == networkStateOld_->GetServiceCapability())) {
+        TELEPHONY_LOGI("NotifyNetworkCapabilityChanged slotId:%{public}d", slotId_);
         networkSearchManager->NotifyNetworkCapabilityChanged(slotId_);
     }
 }
